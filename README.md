@@ -5,7 +5,7 @@ MyAlcon(Adi Store / Okta Identity Engine)과 ZEISS ID(Azure AD B2C) 주문 포�
 ## 프로젝트 구조
 
 - `orders.csv` — 주문 목록 (`manufacturer, model, diopter, sphere, cylinder, axis, quantity, note`)
-- `lenses.py` — 허용 렌즈 화이트리스트(`ALLOWED_LENSES`), 포털 검색 코드 매핑(`PORTAL_CODE_HINTS`, `ZEISS_209` → `CT209`), 제외 키워드(`LUCIA` 등) 및 토릭 여부 정의
+- `lenses.py` — 허용 렌즈 화이트리스트(`ALLOWED_LENSES`), 기본 포털 코드(`DEFAULT_PORTAL_MODEL_CODES`, `ZEISS_209` → `CT209`), 검색 후보(`PORTAL_CODE_HINTS`) 및 토릭 여부 정의
 - `.env.example` — 환경변수 템플릿 (`PORTAL_URL`, `PORTAL_ID`, `PORTAL_PW`, `HEADLESS=false`, `DRY_RUN=true` 및 제조사별 멀티 포털 설정)
 - `app.py` — CSV 유효성 검증, 요약표 출력, Playwright 브라우저 실행, 스크린샷 저장 및 로그 기록
 - `validator.py` — 허용 렌즈·토릭 정합성·도수/수량 범위 검증 및 CSV·당일 로그 중복 주문 탐지

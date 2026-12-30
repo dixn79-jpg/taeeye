@@ -270,7 +270,7 @@ class BasePortalAdapter:
         order_cfg = self.cfg.get("order", {})
         self._check_manual_challenge(page)
 
-        # 1 & 2. Search using PORTAL_CODE_HINTS and locate matching product card (excluding forbidden keywords e.g. LUCIA)
+        # 1 & 2. Search using portal_model_code / PORTAL_CODE_HINTS and skip excluded card keywords
         search_input = _first_visible(page, order_cfg["search_input"], timeout_ms=5000)
         if not search_input:
             raise PortalError("주문 검색창을 찾을 수 없습니다 (selectors.json의 search_input 확인 필요).")

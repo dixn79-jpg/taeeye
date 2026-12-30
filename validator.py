@@ -59,6 +59,7 @@ class OrderRow:
     note: str
     portal_key: str = "alcon"
     lens_spec: Optional[LensSpec] = None
+    portal_model_code: str = ""
     diopter: Optional[float] = None
     sphere: Optional[float] = None
     cylinder: Optional[float] = None
@@ -86,9 +87,16 @@ class OrderRow:
 
     @property
     def search_candidates(self) -> list[str]:
+        candidates: list[str] = []
+        if self.portal_model_code:
+            candidates.append(self.portal_model_code)
         if self.lens_spec:
-            return list(self.lens_spec.search_hints)
-        return [self.model.strip()] if self.model.strip() else []
+            for hint in self.lens_spec.search_hints:
+                if hint not in candidates:
+                    candidates.append(hint)
+        elif self.model.strip() and self.model.strip() not in candidates:
+            candidates.append(self.model.strip())
+        return candidates
 
     @property
     def exclude_keywords(self) -> tuple[str, ...]:
@@ -249,6 +257,8 @@ def load_and_validate_orders(
                     )
                 else:
                     order.lens_spec = lens_spec
+                    csv_portal_code = (raw.get("portal_model_code") or "").strip()
+                    order.portal_model_code = csv_portal_code or lens_spec.portal_model_code
 
             # 2. Diopter validation
             if not diopter_raw:

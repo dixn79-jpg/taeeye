@@ -34,9 +34,7 @@ CATALOG = {
         {"model": "Clareon Vivity Toric CNWET3", "type": "Clareon Vivity Toric", "diopters": ["+19.5", "+20.0", "+20.5", "+21.0", "+22.0"], "cylinders": ["1.50", "2.25", "3.00"]},
     ],
     "zeiss": [
-        # LUCIA가 CT209보다 먼저 노출되어도 제외 필터로 건너뛰는지 검증하기 위한 더미 항목
-        {"model": "CT LUCIA 209 Decoy", "type": "Excluded LUCIA", "diopters": ["+20.0", "+21.0", "+22.0"]},
-        {"model": "CT209M (CT ASPHINA 209M)", "type": "Monofocal CT209", "diopters": ["+19.5", "+20.0", "+20.5", "+21.0", "+21.5", "+22.0"]},
+        {"model": "CT209 (CT209M)", "type": "Monofocal 209", "diopters": ["+19.5", "+20.0", "+20.5", "+21.0", "+21.5", "+22.0"]},
     ],
 }
 

@@ -29,9 +29,24 @@ ALLOWED_LENSES: dict[str, dict[str, tuple[str, bool]]] = {
     },
 }
 
-# 실제 주문 포털에서 쓰는 모델명 문자열(LUCIA 제외)을 필요 시 이곳에 직접 매핑
+# 표준 코드별 기본 portal_model_code (ZEISS_209는 209 기준 CT209)
+DEFAULT_PORTAL_MODEL_CODES: dict[str, str] = {
+    "ZEISS_209": "CT209",
+    "VIVIVITY": "DFT015",
+    "VIVIVITY_TORIC": "DFT315",
+    "PANOPTIX": "TFNT00",
+    "PANOPTIX_TORIC": "TFNT30",
+    "CLAREON_MONOFOCAL": "CNA0T0",
+    "CLAREON_TORIC_MONO": "CNW0T3",
+    "CLAREON_PANOPTIX": "CNWTT0",
+    "CLAREON_PANOPTIX_TORIC": "CNWTT3",
+    "CLAREON_VIVIVITY": "CNWET0",
+    "CLAREON_VIVIVITY_TORIC": "CNWET3",
+}
+
+# 실제 주문 포털에서 쓰는 모델명 검색 후보 (필요 시 이곳에 직접 매핑)
 PORTAL_CODE_HINTS: dict[str, list[str]] = {
-    "ZEISS_209": ["CT209", "CT 209", "CT209M", "CT ASPHINA 209M", "209"],
+    "ZEISS_209": ["CT209", "209", "CT 209", "CT209M", "CT ASPHINA 209M"],
     "VIVIVITY": ["DFT015", "DAT015", "AcrySof IQ Vivity", "Vivity"],
     "VIVIVITY_TORIC": [
         "DFT315",
@@ -97,9 +112,9 @@ PORTAL_CODE_HINTS: dict[str, list[str]] = {
     ],
 }
 
-# 검색 결과에서 절대 오매칭되면 안 되는 제외 키워드 (예: ZEISS_209에서 LUCIA 제외)
+# 검색 결과에서 오매칭을 방지하기 위한 제외 키워드
 PORTAL_EXCLUDE_KEYWORDS: dict[str, list[str]] = {
-    "ZEISS_209": ["LUCIA"],
+    "ZEISS_209": [],
     "VIVIVITY": ["TORIC", "CLAREON", "CNWET", "CCWET"],
     "VIVIVITY_TORIC": ["CLAREON", "CNWET", "CCWET"],
     "PANOPTIX": ["TORIC", "CLAREON", "CNWTT", "CCWTT"],
@@ -136,6 +151,7 @@ class LensSpec:
     code: str
     display_name: str
     is_toric: bool
+    portal_model_code: str
     search_hints: tuple[str, ...]
     exclude_keywords: tuple[str, ...]
 
@@ -158,10 +174,6 @@ def resolve_allowed_lens(portal_key: str, raw_model: str) -> Optional[LensSpec]:
     norm_raw = _norm(cleaned)
     mfr_lenses = ALLOWED_LENSES[mfr]
 
-    # Reject explicitly excluded products (e.g., ZEISS LUCIA)
-    if mfr == "ZEISS" and "LUCIA" in upper_raw:
-        return None
-
     matched_code: Optional[str] = None
     exact_portal_code: Optional[str] = None
 
@@ -171,7 +183,7 @@ def resolve_allowed_lens(portal_key: str, raw_model: str) -> Optional[LensSpec]:
         matched_code = upper_raw
     elif alias_target and alias_target in mfr_lenses:
         matched_code = alias_target
-        if upper_raw in {_norm(h) for h in PORTAL_CODE_HINTS.get(alias_target, [])}:
+        if norm_raw in {_norm(h) for h in PORTAL_CODE_HINTS.get(alias_target, [])}:
             exact_portal_code = cleaned
 
     # 2. Korean display name match
@@ -181,7 +193,7 @@ def resolve_allowed_lens(portal_key: str, raw_model: str) -> Optional[LensSpec]:
                 matched_code = code
                 break
 
-    # 3. Exact or prefix match against PORTAL_CODE_HINTS
+    # 3. Exact or substring match against PORTAL_CODE_HINTS
     if matched_code is None:
         for code in mfr_lenses:
             excludes = PORTAL_EXCLUDE_KEYWORDS.get(code, [])
@@ -199,17 +211,21 @@ def resolve_allowed_lens(portal_key: str, raw_model: str) -> Optional[LensSpec]:
         return None
 
     kr_name, is_toric = mfr_lenses[matched_code]
+    default_code = DEFAULT_PORTAL_MODEL_CODES.get(matched_code, cleaned)
+    portal_model_code = exact_portal_code or default_code
+
     base_hints = list(PORTAL_CODE_HINTS.get(matched_code, []))
-    if exact_portal_code and exact_portal_code not in base_hints:
-        base_hints.insert(0, exact_portal_code)
+    if portal_model_code and portal_model_code not in base_hints:
+        base_hints.insert(0, portal_model_code)
     if not base_hints:
-        base_hints = [cleaned]
+        base_hints = [portal_model_code]
 
     return LensSpec(
         manufacturer=mfr,
         code=matched_code,
         display_name=kr_name,
         is_toric=is_toric,
+        portal_model_code=portal_model_code,
         search_hints=tuple(base_hints),
         exclude_keywords=tuple(PORTAL_EXCLUDE_KEYWORDS.get(matched_code, [])),
     )

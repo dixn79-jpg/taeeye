@@ -1,12 +1,12 @@
 ﻿executed_at,row_number,manufacturer,model,diopter,quantity,status,screenshot_path,message
-2026-12-30 06:25:20,7,ZEISS,ZEISS_209(자이스 209),+22.0D,2,SKIP,-,사전 검증 제외(DUPLICATE): CSV 내 중복 주문 (최초 행: 2행)
-2026-12-30 06:25:20,8,ZEISS,CT LUCIA 621P,+21.0D,1,SKIP,-,사전 검증 제외(INVALID): 허용 목록 외 렌즈 'CT LUCIA 621P' (허용: ZEISS_209(자이스 209))
-2026-12-30 06:25:20,9,Alcon,CLAREON_PANOPTIX_TORIC(클라레온 팬옵틱스 토릭),+21.5D,1,SKIP,-,사전 검증 제외(INVALID): 토릭 렌즈(클라레온 팬옵틱스 토릭)는 cylinder(>0)와 axis 필수
-2026-12-30 06:25:20,10,Alcon,CLAREON_MONOFOCAL(클라레온 단초점),+45.0D,1,SKIP,-,"사전 검증 제외(INVALID): 도수 범위 초과(45.0, 허용: -10.0~+40.0D); Sphere 범위 초과(45.0, 허용: -10.0~+40.0D)"
-2026-12-30 06:25:30,2,ZEISS,ZEISS_209(자이스 209),+22.0D,2,PENDING_CONFIRM,screenshots/20261230_062520/row_002_zeiss_before.png | screenshots/20261230_062520/row_002_zeiss_after.png,장바구니 담기 완료 [매칭:CT209] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
-2026-12-30 06:25:44,3,Alcon,CLAREON_MONOFOCAL(클라레온 단초점),+21.0D,2,PENDING_CONFIRM,screenshots/20261230_062520/row_003_alcon_before.png | screenshots/20261230_062520/row_003_alcon_after.png,장바구니 담기 완료 [매칭:CNA0T0] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
-2026-12-30 06:25:46,4,Alcon,CLAREON_TORIC_MONO(클라레온 토릭모노),+20.5D,1,PENDING_CONFIRM,screenshots/20261230_062520/row_004_alcon_before.png | screenshots/20261230_062520/row_004_alcon_after.png,장바구니 담기 완료 [매칭:CNW0T3] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
-2026-12-30 06:25:47,5,Alcon,CLAREON_VIVIVITY_TORIC(클라레온 비비티 토릭),+20.0D,1,PENDING_CONFIRM,screenshots/20261230_062520/row_005_alcon_before.png | screenshots/20261230_062520/row_005_alcon_after.png,장바구니 담기 완료 [매칭:CNWET3] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
-2026-12-30 06:25:49,6,Alcon,PANOPTIX(팬옵틱스),+19.5D,1,PENDING_CONFIRM,screenshots/20261230_062520/row_006_alcon_before.png | screenshots/20261230_062520/row_006_alcon_after.png,장바구니 담기 완료 [매칭:TFNT00] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
-2026-12-30 06:25:55,11,Alcon,VIVIVITY_TORIC(비비티 토릭),+21.0D,1,ERROR,screenshots/20261230_062520/row_011_alcon_before.png | screenshots/20261230_062520/row_011_alcon_error.png,"포털 검색 결과에서 'VIVIVITY_TORIC(비비티 토릭)' (후보: DFT315, DFT415, DFT515, DFT615, DAT315, DAT415, DAT515, DAT615, Vivity Toric)을(를) 찾지 못했습니다."
-2026-12-30 06:25:57,12,Alcon,CLAREON_VIVIVITY(클라레온 비비티),+21.0D,1,PENDING_CONFIRM,screenshots/20261230_062520/row_012_alcon_before.png | screenshots/20261230_062520/row_012_alcon_after.png,장바구니 담기 완료 [매칭:CNWET0] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
+2026-12-30 06:27:40,7,ZEISS,ZEISS_209(자이스 209),+22.0D,2,SKIP,-,사전 검증 제외(DUPLICATE): CSV 내 중복 주문 (최초 행: 2행)
+2026-12-30 06:27:40,8,ZEISS,ZEISS_409,+21.0D,1,SKIP,-,사전 검증 제외(INVALID): 허용 목록 외 렌즈 'ZEISS_409' (허용: ZEISS_209(자이스 209))
+2026-12-30 06:27:40,9,Alcon,CLAREON_PANOPTIX_TORIC(클라레온 팬옵틱스 토릭),+21.5D,1,SKIP,-,사전 검증 제외(INVALID): 토릭 렌즈(클라레온 팬옵틱스 토릭)는 cylinder(>0)와 axis 필수
+2026-12-30 06:27:40,10,Alcon,CLAREON_MONOFOCAL(클라레온 단초점),+45.0D,1,SKIP,-,"사전 검증 제외(INVALID): 도수 범위 초과(45.0, 허용: -10.0~+40.0D); Sphere 범위 초과(45.0, 허용: -10.0~+40.0D)"
+2026-12-30 06:27:49,2,ZEISS,ZEISS_209(자이스 209),+22.0D,2,PENDING_CONFIRM,screenshots/20261230_062740/row_002_zeiss_before.png | screenshots/20261230_062740/row_002_zeiss_after.png,장바구니 담기 완료 [매칭:CT209] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
+2026-12-30 06:28:03,3,Alcon,CLAREON_MONOFOCAL(클라레온 단초점),+21.0D,2,PENDING_CONFIRM,screenshots/20261230_062740/row_003_alcon_before.png | screenshots/20261230_062740/row_003_alcon_after.png,장바구니 담기 완료 [매칭:CNA0T0] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
+2026-12-30 06:28:05,4,Alcon,CLAREON_TORIC_MONO(클라레온 토릭모노),+20.5D,1,PENDING_CONFIRM,screenshots/20261230_062740/row_004_alcon_before.png | screenshots/20261230_062740/row_004_alcon_after.png,장바구니 담기 완료 [매칭:CNW0T3] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
+2026-12-30 06:28:07,5,Alcon,CLAREON_VIVIVITY_TORIC(클라레온 비비티 토릭),+20.0D,1,PENDING_CONFIRM,screenshots/20261230_062740/row_005_alcon_before.png | screenshots/20261230_062740/row_005_alcon_after.png,장바구니 담기 완료 [매칭:CNWET3] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
+2026-12-30 06:28:09,6,Alcon,PANOPTIX(팬옵틱스),+19.5D,1,PENDING_CONFIRM,screenshots/20261230_062740/row_006_alcon_before.png | screenshots/20261230_062740/row_006_alcon_after.png,장바구니 담기 완료 [매칭:TFNT00] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
+2026-12-30 06:28:15,11,Alcon,VIVIVITY_TORIC(비비티 토릭),+21.0D,1,ERROR,screenshots/20261230_062740/row_011_alcon_before.png | screenshots/20261230_062740/row_011_alcon_error.png,"포털 검색 결과에서 'VIVIVITY_TORIC(비비티 토릭)' (후보: DFT315, DFT415, DFT515, DFT615, DAT315, DAT415, DAT515, DAT615, Vivity Toric)을(를) 찾지 못했습니다."
+2026-12-30 06:28:16,12,Alcon,CLAREON_VIVIVITY(클라레온 비비티),+21.0D,1,PENDING_CONFIRM,screenshots/20261230_062740/row_012_alcon_before.png | screenshots/20261230_062740/row_012_alcon_after.png,장바구니 담기 완료 [매칭:CNWET0] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)

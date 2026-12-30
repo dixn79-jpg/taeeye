@@ -3,10 +3,10 @@
 
 핵심 안전장치:
 - 계정 정보는 .env에서만 로드하며 코드에 하드코딩하지 않음.
-- 실행 전 orders.csv 도수/수량 범위 및 중복 주문을 검증하고 요약표 출력.
-- 2단계 인증(OTP/SMS), 캡차, 보안프로그램 팝업 감지 시 자동 제출 없이 일시 정지.
-- DRY_RUN=true(기본값)에서는 장바구니 담기(주문서 직전)까지만 수행하고 최종 주문/결제 클릭을 차단.
-- 항목별 전후 스크린샷 저장, 짧은 랜덤 대기, 개별 오류 격리 후 order_log.csv 기록.
+- 실행 전 orders.csv의 좌/우안(OD/OS)·허용 렌즈·토릭·도수/수량 범위 및 중복 주문을 검증하고 요약표 출력.
+- 2단계 인증(이메일/OTP/SMS), 캡차, 보안프로그램 팝업 감지 시 자동 제출 없이 일시 정지.
+- DRY_RUN=true(기본값)에서는 장바구니 담기 및 대조 검증까지만 수행하고 최종 주문/결제 클릭을 차단.
+- 타임아웃 재시도(MAX_RETRIES), 항목별 전후 스크린샷 저장, 짧은 랜덤 대기, 개별 오류 격리 후 order_log.csv 기록.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
 
 from portals import PortalCredentials, PortalError, SafetyGuardError, create_portal_adapter
 from validator import (
@@ -36,9 +36,13 @@ from validator import (
 LOG_COLUMNS = [
     "executed_at",
     "row_number",
+    "eye",
     "manufacturer",
-    "model",
+    "lens_key",
+    "portal_model_code",
     "diopter",
+    "cylinder",
+    "axis",
     "quantity",
     "status",
     "screenshot_path",
@@ -102,22 +106,23 @@ def resolve_portal_credentials(portal_key: str) -> PortalCredentials:
     url = os.getenv(f"{prefix}_PORTAL_URL") or os.getenv("PORTAL_URL", "")
     username = os.getenv(f"{prefix}_PORTAL_ID") or os.getenv("PORTAL_ID", "")
     password = os.getenv(f"{prefix}_PORTAL_PW") or os.getenv("PORTAL_PW", "")
-    country = os.getenv("ALCON_COUNTRY", "Korea")
+    country = os.getenv("ALCON_COUNTRY", "대한민국")
     return PortalCredentials(
         portal_key=portal_key,
         url=url.strip(),
         username=username.strip(),
         password=password.strip(),
-        country=country.strip() or "Korea",
+        country=country.strip() or "대한민국",
     )
 
 
 def append_order_log(
     log_path: Path,
-    order: OrderRow,
+    order: Optional[OrderRow],
     status: str,
     screenshot_paths: list[Path],
     message: str,
+    manufacturer_override: str = "",
 ) -> None:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     file_exists = log_path.exists() and log_path.stat().st_size > 0
@@ -131,11 +136,19 @@ def append_order_log(
         writer.writerow(
             {
                 "executed_at": executed_at,
-                "row_number": order.row_number,
-                "manufacturer": order.manufacturer,
-                "model": order.model_display,
-                "diopter": order.diopter_display,
-                "quantity": order.quantity if order.quantity is not None else order.quantity_raw,
+                "row_number": order.row_number if order else "",
+                "eye": order.eye if order else "",
+                "manufacturer": order.manufacturer if order else manufacturer_override,
+                "lens_key": order.model_display if order else "",
+                "portal_model_code": order.portal_model_code if order else "",
+                "diopter": order.diopter_display if order else "",
+                "cylinder": order.cylinder_display if order else "",
+                "axis": order.axis_display if order else "",
+                "quantity": (
+                    (order.quantity if order.quantity is not None else order.quantity_raw)
+                    if order
+                    else ""
+                ),
                 "status": status,
                 "screenshot_path": shot_str,
                 "message": message,
@@ -167,7 +180,7 @@ def parse_args() -> argparse.Namespace:
         dest="dry_run_override",
         action="store_true",
         default=None,
-        help="DRY_RUN 강제 활성화 (장바구니 담기까지만 진행, 기본값)",
+        help="DRY_RUN 강제 활성화 (장바구니 대조까지만 진행, 기본값)",
     )
     mode_group.add_argument(
         "--live",
@@ -219,7 +232,6 @@ def parse_args() -> argparse.Namespace:
 
 def run() -> int:
     args = parse_args()
-    base_dir = Path.cwd()
     load_env_file(Path(args.env))
 
     csv_path = Path(args.csv)
@@ -240,7 +252,6 @@ def run() -> int:
     )
     confirm_live = bool(args.confirm_live)
 
-    # Double safety: even if DRY_RUN=false in .env, refuse live order submission without --confirm-live
     if not dry_run and not confirm_live:
         print(
             "[안전 경고] DRY_RUN=false 이지만 --confirm-live 플래그가 없어 "
@@ -248,9 +259,12 @@ def run() -> int:
         )
         dry_run = True
 
-    min_delay = _env_float("MIN_DELAY_SEC", 1.5)
-    max_delay = max(min_delay, _env_float("MAX_DELAY_SEC", 3.5))
-    manual_timeout = _env_int("MANUAL_WAIT_TIMEOUT_SEC", 300)
+    min_delay = _env_float("MIN_DELAY_SEC", 1.2)
+    max_delay = max(min_delay, _env_float("MAX_DELAY_SEC", 2.8))
+    max_retries = max(0, _env_int("MAX_RETRIES", 1))
+    manual_timeout = _env_int(
+        "TWO_FA_TIMEOUT_SEC", _env_int("MANUAL_WAIT_TIMEOUT_SEC", 180)
+    )
     save_session = _env_bool("SAVE_SESSION_STATE", True) and not args.no_session
 
     val_cfg = ValidationConfig(
@@ -282,7 +296,6 @@ def run() -> int:
     with selectors_path.open("r", encoding="utf-8") as f:
         selectors_root: dict[str, Any] = json.load(f)
 
-    # Record invalid & duplicate rows as SKIP immediately
     executable_by_portal: dict[str, list[OrderRow]] = defaultdict(list)
     counts = {"SUCCESS": 0, "PENDING_CONFIRM": 0, "SKIP": 0, "ERROR": 0}
 
@@ -313,7 +326,8 @@ def run() -> int:
 
     print(
         f"[실행 시작] 대상 포털: {', '.join(executable_by_portal.keys())} | "
-        f"HEADLESS={headless} | DRY_RUN={dry_run} | 스크린샷 폴더: {run_shot_dir}"
+        f"HEADLESS={headless} | DRY_RUN={dry_run} | MAX_RETRIES={max_retries} | "
+        f"스크린샷 폴더: {run_shot_dir}"
     )
 
     with sync_playwright() as p:
@@ -322,15 +336,16 @@ def run() -> int:
             for portal_key, portal_orders in executable_by_portal.items():
                 creds = resolve_portal_credentials(portal_key)
                 if not creds.url:
-                    for order in portal_orders:
-                        append_order_log(
-                            log_path=log_path,
-                            order=order,
-                            status="ERROR",
-                            screenshot_paths=[],
-                            message=f"{portal_key.upper()}_PORTAL_URL 또는 PORTAL_URL 미설정",
-                        )
-                        counts["ERROR"] += 1
+                    if not args.login_only:
+                        for order in portal_orders:
+                            append_order_log(
+                                log_path=log_path,
+                                order=order,
+                                status="ERROR",
+                                screenshot_paths=[],
+                                message=f"{portal_key.upper()}_PORTAL_URL 또는 PORTAL_URL 미설정",
+                            )
+                            counts["ERROR"] += 1
                     continue
 
                 state_file = session_dir / f"{portal_key}_state.json"
@@ -343,6 +358,7 @@ def run() -> int:
 
                 context = browser.new_context(**context_kwargs)
                 page = context.new_page()
+                page.set_default_timeout(20_000)
                 adapter = create_portal_adapter(
                     portal_key=portal_key,
                     selectors_root=selectors_root,
@@ -355,12 +371,13 @@ def run() -> int:
                     adapter.ensure_logged_in(page)
                     if save_session:
                         context.storage_state(path=str(state_file))
+                    login_ok_shot = run_shot_dir / f"{portal_key}_login_success.png"
+                    try:
+                        page.screenshot(path=str(login_ok_shot), full_page=True)
+                    except Exception:
+                        login_ok_shot = None
+
                     if args.login_only:
-                        login_ok_shot = run_shot_dir / f"{portal_key}_login_ok.png"
-                        try:
-                            page.screenshot(path=str(login_ok_shot), full_page=True)
-                        except Exception:
-                            login_ok_shot = None
                         print(
                             f"[{portal_key}] --login-only 성공 | URL: {page.url} | "
                             f"세션 저장: {state_file if save_session else '미사용'}"
@@ -369,6 +386,15 @@ def run() -> int:
                             print(f"[{portal_key}] 로그인 완료 스크린샷: {login_ok_shot}")
                         context.close()
                         continue
+
+                    append_order_log(
+                        log_path=log_path,
+                        order=None,
+                        status="LOGIN_OK",
+                        screenshot_paths=[login_ok_shot] if login_ok_shot else [],
+                        message=f"{portal_key.upper()} 로그인 및 2FA 확인 완료",
+                        manufacturer_override=portal_key.upper(),
+                    )
                 except Exception as login_exc:
                     login_err_shot = run_shot_dir / f"{portal_key}_login_error.png"
                     try:
@@ -390,56 +416,79 @@ def run() -> int:
                     continue
 
                 for idx, order in enumerate(portal_orders):
-                    before_shot = run_shot_dir / f"row_{order.row_number:03d}_{portal_key}_before.png"
-                    after_shot = run_shot_dir / f"row_{order.row_number:03d}_{portal_key}_after.png"
-                    err_shot = run_shot_dir / f"row_{order.row_number:03d}_{portal_key}_error.png"
+                    eye_tag = f"_{order.eye}" if order.eye else ""
+                    before_shot = run_shot_dir / f"row_{order.row_number:03d}{eye_tag}_{portal_key}_before.png"
+                    after_shot = run_shot_dir / f"row_{order.row_number:03d}{eye_tag}_{portal_key}_after.png"
+                    err_shot = run_shot_dir / f"row_{order.row_number:03d}{eye_tag}_{portal_key}_error.png"
 
                     print(
-                        f"\n[처리 중] {order.row_number}행 | {order.manufacturer} | "
-                        f"{order.model} | {order.diopter_display} | 수량 {order.quantity}"
+                        f"\n[처리 중] {order.row_number}행 | {order.eye or '-'} | {order.manufacturer} | "
+                        f"{order.model_display} ({order.portal_model_code}) | {order.diopter_display} | 수량 {order.quantity}"
                     )
 
                     shots: list[Path] = []
-                    try:
-                        page.screenshot(path=str(before_shot), full_page=True)
-                        shots.append(before_shot)
+                    last_err = ""
+                    succeeded = False
 
-                        status, msg = adapter.process_order(
-                            page=page,
-                            order=order,
-                            dry_run=dry_run,
-                            confirm_live=confirm_live,
-                        )
-
-                        page.screenshot(path=str(after_shot), full_page=True)
-                        shots.append(after_shot)
-
-                        append_order_log(
-                            log_path=log_path,
-                            order=order,
-                            status=status,
-                            screenshot_paths=shots,
-                            message=msg,
-                        )
-                        counts[status] = counts.get(status, 0) + 1
-                        print(f"  -> 결과: {status} ({msg})")
-                    except (PortalError, SafetyGuardError, Exception) as item_exc:
+                    for attempt in range(max_retries + 1):
                         try:
-                            page.screenshot(path=str(err_shot), full_page=True)
-                            shots.append(err_shot)
-                        except Exception:
-                            pass
+                            if attempt == 0:
+                                page.screenshot(path=str(before_shot), full_page=True)
+                                shots.append(before_shot)
+
+                            status, msg = adapter.process_order(
+                                page=page,
+                                order=order,
+                                dry_run=dry_run,
+                                confirm_live=confirm_live,
+                            )
+
+                            page.screenshot(path=str(after_shot), full_page=True)
+                            shots.append(after_shot)
+
+                            append_order_log(
+                                log_path=log_path,
+                                order=order,
+                                status=status,
+                                screenshot_paths=shots,
+                                message=msg,
+                            )
+                            counts[status] = counts.get(status, 0) + 1
+                            print(f"  -> 결과: {status} ({msg})")
+                            succeeded = True
+                            break
+                        except PlaywrightTimeoutError as timeout_exc:
+                            last_err = f"타임아웃(시도 {attempt + 1}/{max_retries + 1}): {timeout_exc}"
+                            timeout_shot = (
+                                run_shot_dir
+                                / f"row_{order.row_number:03d}{eye_tag}_{portal_key}_timeout_{attempt + 1}.png"
+                            )
+                            try:
+                                page.screenshot(path=str(timeout_shot), full_page=True)
+                                shots.append(timeout_shot)
+                            except Exception:
+                                pass
+                            print(f"  -> {last_err}")
+                        except (PortalError, SafetyGuardError, Exception) as item_exc:
+                            last_err = str(item_exc)
+                            try:
+                                page.screenshot(path=str(err_shot), full_page=True)
+                                shots.append(err_shot)
+                            except Exception:
+                                pass
+                            break
+
+                    if not succeeded:
                         append_order_log(
                             log_path=log_path,
                             order=order,
                             status="ERROR",
                             screenshot_paths=shots,
-                            message=str(item_exc),
+                            message=last_err,
                         )
                         counts["ERROR"] += 1
-                        print(f"  -> 오류(해당 건만 기록 후 다음 건 진행): {item_exc}")
+                        print(f"  -> 오류(해당 건만 기록 후 다음 건 진행): {last_err}")
 
-                    # Short randomized pause between orders
                     if idx < len(portal_orders) - 1:
                         delay = random.uniform(min_delay, max_delay)
                         print(f"  -> 다음 항목 처리 전 랜덤 대기: {delay:.2f}초")

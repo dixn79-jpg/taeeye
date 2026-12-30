@@ -344,7 +344,21 @@ class BasePortalAdapter:
             except Exception:
                 pass
 
-        # 3. Select / enter diopter
+        # 3. Optional eye (OD / OS) selection
+        if order.eye:
+            eye_sel_cfg = order_cfg.get("eye_select", "")
+            eye_inp_cfg = order_cfg.get("eye_input", "")
+            if eye_sel_cfg or eye_inp_cfg:
+                _select_or_fill_value(
+                    page=page,
+                    select_selector=eye_sel_cfg,
+                    input_selector=eye_inp_cfg,
+                    candidates=[order.eye, "우안" if order.eye == "OD" else "좌안"],
+                    field_name="좌/우안(eye)",
+                    required=False,
+                )
+
+        # 4. Select / enter diopter
         assert order.diopter is not None
         _select_or_fill_value(
             page=page,
@@ -355,7 +369,7 @@ class BasePortalAdapter:
             required=True,
         )
 
-        # 4. Optional sphere / cylinder / axis (Toric IOL)
+        # 5. Optional sphere / cylinder / axis (Toric IOL)
         if order.sphere is not None:
             sphere_el = _first_visible(page, order_cfg.get("sphere_input", ""), timeout_ms=600)
             if sphere_el:
@@ -380,7 +394,7 @@ class BasePortalAdapter:
             if axis_el:
                 axis_el.fill(str(order.axis))
 
-        # 5. Quantity & Note
+        # 6. Quantity & Note
         qty_el = _first_visible(page, order_cfg["quantity_input"], timeout_ms=2000)
         if not qty_el:
             raise PortalError("수량 입력 필드를 찾을 수 없습니다.")
@@ -391,7 +405,7 @@ class BasePortalAdapter:
             if note_el:
                 note_el.fill(order.note)
 
-        # 6. Add to cart (NEVER final checkout/confirm in DRY_RUN)
+        # 7. Add to cart (NEVER final checkout/confirm in DRY_RUN)
         add_btn = _first_visible(page, order_cfg["add_to_cart_button"], timeout_ms=3000)
         if not add_btn:
             raise PortalError("장바구니 담기 버튼을 찾을 수 없습니다.")
@@ -409,17 +423,42 @@ class BasePortalAdapter:
 
         self._check_manual_challenge(page)
 
-        # 7. Final safety boundary
+        # 8. Cart verification (대조 검증: model_code, eye, diopter)
+        cart_scope_sel = order_cfg.get("cart_verify_container", "")
+        cart_text = ""
+        if cart_scope_sel:
+            cart_el = _first_visible(page, cart_scope_sel, timeout_ms=1500)
+            if cart_el:
+                try:
+                    cart_text = cart_el.inner_text(timeout=1500) or ""
+                except Exception:
+                    cart_text = ""
+        if not cart_text:
+            try:
+                cart_text = page.locator("body").inner_text(timeout=1500) or ""
+            except Exception:
+                cart_text = ""
+
+        expected_code = matched_hint or order.portal_model_code
+        diopter_tokens = {f"{order.diopter:.1f}", f"{order.diopter:+.1f}"}
+        checks = {
+            "model_code": (expected_code.lower() in cart_text.lower()) if expected_code else True,
+            "eye": (order.eye.upper() in cart_text.upper()) if order.eye else True,
+            "diopter": any(tok in cart_text for tok in diopter_tokens),
+        }
+        if not all(checks.values()):
+            return "ERROR", f"장바구니 대조 불일치: {checks}"
+
+        # 9. Final safety boundary
         if dry_run or not confirm_live:
-            # Verify final confirm button exists (if rendered) without EVER clicking it
             forbidden_found = _any_visible(
                 page, self.common_cfg.get("forbidden_confirm_buttons", [])
             )
             hint_tag = f" [매칭:{matched_hint}]" if matched_hint else ""
             guard_note = (
-                f"장바구니 담기 완료{hint_tag} (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)"
+                f"장바구니 대조 완료{hint_tag} (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)"
                 if forbidden_found
-                else f"장바구니 담기 완료{hint_tag} (DRY_RUN: 주문서 직전 단계에서 안전 중단)"
+                else f"장바구니 대조 완료{hint_tag} (DRY_RUN: 주문서 직전 단계에서 안전 중단)"
             )
             return "PENDING_CONFIRM", guard_note
 
@@ -430,7 +469,7 @@ class BasePortalAdapter:
             if btn:
                 btn.click()
                 page.wait_for_timeout(500)
-                return "SUCCESS", "최종 주문 확정 버튼 클릭 완료 (LIVE)"
+                return "SUCCESS", "장바구니 대조 및 최종 주문 확정 클릭 완료 (LIVE)"
         raise PortalError("LIVE 모드에서 최종 주문 확정 버튼을 찾지 못했습니다.")
 
 

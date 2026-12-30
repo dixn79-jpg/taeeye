@@ -221,6 +221,7 @@ def _render_store(portal: str, query: str = "", selected_model: str = "", toast:
           <form method="POST" action="/{portal}/cart/add" style="display:flex;flex-direction:column;gap:10px;">
             <input type="hidden" name="model" value="{html.escape(selected_item['model'])}" />
             <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+              <label>좌/우안: <select name="eye" id="eye-select" data-testid="eye-select"><option value="OD">OD</option><option value="OS">OS</option></select></label>
               <label>도수(Diopter): <select name="diopter" data-testid="diopter-select">{d_opts}</select></label>
               <label>Sphere: <input name="sphere" data-testid="sphere-input" type="text" style="width:80px;" /></label>
               {cyl_field}
@@ -233,7 +234,7 @@ def _render_store(portal: str, query: str = "", selected_model: str = "", toast:
         """
 
     cart_rows = "".join(
-        f"<li><strong>{html.escape(c['model'])}</strong> | {html.escape(c['diopter'])} | "
+        f"<li>[{html.escape(c.get('eye') or '-')}] <strong>{html.escape(c['model'])}</strong> | {html.escape(c['diopter'])} | "
         f"Cyl:{html.escape(c.get('cylinder') or '-')} Axis:{html.escape(c.get('axis') or '-')} | "
         f"수량 {html.escape(str(c['quantity']))} ({html.escape(c.get('note', ''))})</li>"
         for c in cart
@@ -256,7 +257,7 @@ def _render_store(portal: str, query: str = "", selected_model: str = "", toast:
           {cards_html}
           {config_html}
         </div>
-        <div class="cart-box">
+        <div class="cart-box" data-testid="cart-box">
           <h3>장바구니 / 주문서 직전 ({len(cart)}건)</h3>
           <ul style="padding-left:18px;font-size:13px;">{cart_rows or '<li>비어 있음</li>'}</ul>
           <hr/>
@@ -358,6 +359,7 @@ class MockPortalHandler(BaseHTTPRequestHandler):
         elif path in {"/alcon/cart/add", "/zeiss/cart/add"}:
             portal = "alcon" if path.startswith("/alcon") else "zeiss"
             item = {
+                "eye": form.get("eye", ""),
                 "model": form.get("model", ""),
                 "diopter": form.get("diopter", ""),
                 "sphere": form.get("sphere", ""),

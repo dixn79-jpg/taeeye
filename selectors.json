@@ -102,6 +102,8 @@
       "search_submit": "[data-testid='iol-search-submit'], button[type='submit']:has-text('검색'), button[type='submit']:has-text('Search')",
       "product_card_template": "[data-testid='product-card']:has-text('{model}'), .product-card:has-text('{model}'), tr:has-text('{model}')",
       "select_product_button": "[data-testid='select-product'], button:has-text('선택'), button:has-text('Select'), a:has-text('선택')",
+      "eye_select": "select[name='eye'], #eye-select, [data-testid='eye-select']",
+      "eye_input": "input[name='eye'], [data-testid='eye-input']",
       "diopter_select": "select[name='diopter'], [data-testid='diopter-select']",
       "diopter_input": "input[name='diopter'], [data-testid='diopter-input']",
       "sphere_input": "input[name='sphere'], [data-testid='sphere-input']",
@@ -111,7 +113,8 @@
       "quantity_input": "input[name='quantity'], [data-testid='quantity-input']",
       "note_input": "input[name='note'], textarea[name='note'], [data-testid='note-input']",
       "add_to_cart_button": "[data-testid='add-to-cart'], button:has-text('장바구니 담기'), button:has-text('Add to Cart')",
-      "cart_confirmation": "[data-testid='cart-status'], .cart-toast, .cart-summary"
+      "cart_confirmation": "[data-testid='cart-status'], .cart-toast, .cart-summary",
+      "cart_verify_container": "[data-testid='cart-box'], .cart-box, .cart-summary"
     }
   },
   "zeiss": {
@@ -133,6 +136,8 @@
       "search_submit": "[data-testid='iol-search-submit'], button[type='submit']:has-text('검색'), button[type='submit']:has-text('Search')",
       "product_card_template": "[data-testid='product-card']:has-text('{model}'), .product-card:has-text('{model}'), tr:has-text('{model}')",
       "select_product_button": "[data-testid='select-product'], button:has-text('선택'), button:has-text('Select'), a:has-text('선택')",
+      "eye_select": "select[name='eye'], #eye-select, [data-testid='eye-select']",
+      "eye_input": "input[name='eye'], [data-testid='eye-input']",
       "diopter_select": "select[name='diopter'], [data-testid='diopter-select']",
       "diopter_input": "input[name='diopter'], [data-testid='diopter-input']",
       "sphere_input": "input[name='sphere'], [data-testid='sphere-input']",
@@ -142,7 +147,8 @@
       "quantity_input": "input[name='quantity'], [data-testid='quantity-input']",
       "note_input": "input[name='note'], textarea[name='note'], [data-testid='note-input']",
       "add_to_cart_button": "[data-testid='add-to-cart'], button:has-text('장바구니 담기'), button:has-text('Add to Cart')",
-      "cart_confirmation": "[data-testid='cart-status'], .cart-toast, .cart-summary"
+      "cart_confirmation": "[data-testid='cart-status'], .cart-toast, .cart-summary",
+      "cart_verify_container": "[data-testid='cart-box'], .cart-box, .cart-summary"
     }
   }
 }

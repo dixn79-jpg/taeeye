@@ -1,4 +1,4 @@
-"""CSV validation, duplicate detection, and console summary table for IOL orders."""
+"""CSV validation, allowed-lens whitelist check, duplicate detection, and summary table."""
 
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Iterable, Optional
+
+from lenses import LensSpec, list_allowed_lenses_summary, resolve_allowed_lens
 
 REQUIRED_COLUMNS = [
     "manufacturer",
@@ -56,6 +58,7 @@ class OrderRow:
     quantity_raw: str
     note: str
     portal_key: str = "alcon"
+    lens_spec: Optional[LensSpec] = None
     diopter: Optional[float] = None
     sphere: Optional[float] = None
     cylinder: Optional[float] = None
@@ -68,6 +71,30 @@ class OrderRow:
     @property
     def is_executable(self) -> bool:
         return self.validation_status == "VALID"
+
+    @property
+    def canonical_model(self) -> str:
+        if self.lens_spec:
+            return self.lens_spec.code
+        return self.model.strip()
+
+    @property
+    def model_display(self) -> str:
+        if self.lens_spec:
+            return f"{self.lens_spec.code}({self.lens_spec.display_name})"
+        return self.model or "-"
+
+    @property
+    def search_candidates(self) -> list[str]:
+        if self.lens_spec:
+            return list(self.lens_spec.search_hints)
+        return [self.model.strip()] if self.model.strip() else []
+
+    @property
+    def exclude_keywords(self) -> tuple[str, ...]:
+        if self.lens_spec:
+            return self.lens_spec.exclude_keywords
+        return ()
 
     @property
     def diopter_display(self) -> str:
@@ -86,7 +113,7 @@ class OrderRow:
     def duplicate_key(self) -> tuple:
         return (
             self.portal_key,
-            self.model.strip().lower(),
+            self.canonical_model.lower(),
             round(self.diopter, 2) if self.diopter is not None else self.diopter_raw.strip(),
             round(self.sphere, 2) if self.sphere is not None else self.sphere_raw.strip(),
             round(self.cylinder, 2) if self.cylinder is not None else self.cylinder_raw.strip(),
@@ -135,7 +162,8 @@ def _load_today_log_keys(log_path: Optional[Path]) -> set[tuple[str, str, str]]:
                     continue
                 if status not in {"SUCCESS", "PENDING_CONFIRM"}:
                     continue
-                model = (row.get("model") or "").strip().lower()
+                raw_log_model = (row.get("model") or "").strip().lower()
+                model = raw_log_model.split("(", 1)[0].strip()
                 diopter = (row.get("diopter") or "").strip().replace("D", "").replace("+", "")
                 try:
                     diopter_norm = f"{float(diopter):.1f}"
@@ -175,7 +203,6 @@ def load_and_validate_orders(
             )
 
         for row_idx, raw in enumerate(reader, start=2):
-            # Skip completely blank lines
             if not any((v or "").strip() for v in raw.values()):
                 continue
 
@@ -188,7 +215,8 @@ def load_and_validate_orders(
             quantity_raw = (raw.get("quantity") or "").strip()
             note = (raw.get("note") or "").strip()
 
-            portal_key = resolve_portal_key(manufacturer) or "alcon"
+            resolved_portal = resolve_portal_key(manufacturer)
+            portal_key = resolved_portal or "alcon"
             order = OrderRow(
                 row_number=row_idx,
                 manufacturer=manufacturer,
@@ -202,16 +230,25 @@ def load_and_validate_orders(
                 portal_key=portal_key,
             )
 
-            # 1. Manufacturer & Model
+            # 1. Manufacturer & Allowed-Lens Whitelist
             if not manufacturer:
                 order.errors.append("제조사(manufacturer) 누락")
-            elif resolve_portal_key(manufacturer) is None:
+            elif resolved_portal is None:
                 order.errors.append(
                     f"미지원 제조사 '{manufacturer}' (지원: Alcon, ZEISS)"
                 )
 
             if not model:
                 order.errors.append("모델명(model) 누락")
+            elif resolved_portal is not None:
+                lens_spec = resolve_allowed_lens(resolved_portal, model)
+                if lens_spec is None:
+                    allowed_list = list_allowed_lenses_summary(resolved_portal)
+                    order.errors.append(
+                        f"허용 목록 외 렌즈 '{model}' (허용: {allowed_list})"
+                    )
+                else:
+                    order.lens_spec = lens_spec
 
             # 2. Diopter validation
             if not diopter_raw:
@@ -245,7 +282,7 @@ def load_and_validate_orders(
                 except ValueError:
                     order.errors.append(f"Sphere 숫자 형식 오류('{sphere_raw}')")
 
-            # 4. Optional Toric Cylinder & Axis validation
+            # 4. Cylinder & Axis validation + Toric/Non-Toric whitelist consistency
             if cylinder_raw:
                 try:
                     c_val = _parse_float(cylinder_raw)
@@ -277,6 +314,18 @@ def load_and_validate_orders(
             if order.axis is not None and (order.cylinder is None or order.cylinder <= 0):
                 order.errors.append("축(axis) 입력 시 cylinder(>0) 필수")
 
+            if order.lens_spec is not None:
+                if order.lens_spec.is_toric:
+                    if order.cylinder is None or order.cylinder <= 0 or order.axis is None:
+                        order.errors.append(
+                            f"토릭 렌즈({order.lens_spec.display_name})는 cylinder(>0)와 axis 필수"
+                        )
+                else:
+                    if (order.cylinder is not None and order.cylinder > 0) or order.axis is not None:
+                        order.errors.append(
+                            f"비토릭 렌즈({order.lens_spec.display_name})에는 cylinder/axis 입력 불가"
+                        )
+
             # 5. Quantity validation
             if not quantity_raw:
                 order.errors.append("수량(quantity) 누락")
@@ -291,7 +340,7 @@ def load_and_validate_orders(
                 except ValueError:
                     order.errors.append(f"수량 정수 형식 오류('{quantity_raw}')")
 
-            # 6. Status & Duplicate detection
+            # 6. Status & Duplicate detection (canonicalized across code/Korean name/portal code)
             if order.errors:
                 order.validation_status = "INVALID"
             else:
@@ -308,13 +357,11 @@ def load_and_validate_orders(
                     seen_in_csv[dup_key] = order.row_number
 
                 if order.diopter is not None and order.quantity is not None:
-                    log_key = (
-                        order.model.strip().lower(),
-                        f"{order.diopter:.1f}",
-                        str(order.quantity),
-                    )
-                    if log_key in prior_log_keys:
-                        order.warnings.append("당일 order_log.csv에 동일 모델/도수 이력 존재")
+                    for key_model in {order.model.strip().lower(), order.canonical_model.lower()}:
+                        log_key = (key_model, f"{order.diopter:.1f}", str(order.quantity))
+                        if log_key in prior_log_keys:
+                            order.warnings.append("당일 order_log.csv에 동일 모델/도수 이력 존재")
+                            break
 
             orders.append(order)
 
@@ -348,8 +395,8 @@ def format_summary_table(orders: Iterable[OrderRow], dry_run: bool) -> str:
     rows = list(orders)
     headers = [
         ("행", 4),
-        ("제조사", 8),
-        ("모델", 24),
+        ("제조사", 7),
+        ("렌즈(표준코드/명칭)", 30),
         ("도수", 8),
         ("난시/축", 13),
         ("수량", 4),
@@ -389,7 +436,7 @@ def format_summary_table(orders: Iterable[OrderRow], dry_run: bool) -> str:
         values = [
             str(o.row_number),
             o.manufacturer or "-",
-            o.model or "-",
+            o.model_display,
             o.diopter_display,
             o.toric_display,
             str(o.quantity) if o.quantity is not None else (o.quantity_raw or "-"),

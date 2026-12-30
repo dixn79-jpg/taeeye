@@ -1,9 +1,12 @@
 manufacturer,model,diopter,sphere,cylinder,axis,quantity,note
-Alcon,Clareon CNA0T0,21.0,21.0,,,2,OD 백내장 수술 예정
-Alcon,Clareon Toric CNW0T3,20.5,20.5,1.50,90,1,OS 난시 교정용
-ZEISS,CT ASPHINA 409MP,22.0,22.0,,,2,기본 단초점 재고 보충
-ZEISS,AT LARA 829MP,19.5,19.5,,,1,EDOF 예약 환자
-Alcon,Clareon CNA0T0,21.0,21.0,,,2,중복 주문 테스트 행
-Alcon,Clareon CNA0T0,45.0,45.0,,,1,도수 범위 초과 검증 테스트
-ZEISS,UNKNOWN-MODEL-999,21.5,21.5,,,1,포털 미검색 오류 복구 테스트
-ZEISS,AT TORBI 709MP,21.0,21.0,2.00,180,1,오류 이후 다음 건 정상 진행 확인
+ZEISS,ZEISS_209,22.0,22.0,,,2,자이스 CT209 기본 단초점
+Alcon,CLAREON_MONOFOCAL,21.0,21.0,,,2,OD 백내장 수술 예정
+Alcon,CLAREON_TORIC_MONO,20.5,20.5,1.50,90,1,OS 난시 교정용
+Alcon,CLAREON_VIVIVITY_TORIC,20.0,20.0,1.50,180,1,클라레온 비비티 토릭 예약
+Alcon,팬옵틱스,19.5,19.5,,,1,한글 모델명 매핑 테스트
+ZEISS,자이스 209,22.0,22.0,,,2,표준코드-한글명 중복 주문 차단 테스트
+ZEISS,CT LUCIA 621P,21.0,21.0,,,1,LUCIA 화이트리스트 제외 테스트
+Alcon,CLAREON_PANOPTIX_TORIC,21.5,21.5,,,1,토릭 난시/축 누락 차단 테스트
+Alcon,CLAREON_MONOFOCAL,45.0,45.0,,,1,도수 범위 초과 차단 테스트
+Alcon,VIVIVITY_TORIC,21.0,21.0,2.25,90,1,포털 재고 미검색 오류 격리 테스트
+Alcon,CLAREON_VIVIVITY,21.0,21.0,,,1,오류 이후 다음 건 정상 진행 확인

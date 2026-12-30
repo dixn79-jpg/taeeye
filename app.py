@@ -133,7 +133,7 @@ def append_order_log(
                 "executed_at": executed_at,
                 "row_number": order.row_number,
                 "manufacturer": order.manufacturer,
-                "model": order.model,
+                "model": order.model_display,
                 "diopter": order.diopter_display,
                 "quantity": order.quantity if order.quantity is not None else order.quantity_raw,
                 "status": status,

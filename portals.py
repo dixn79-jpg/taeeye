@@ -270,29 +270,60 @@ class BasePortalAdapter:
         order_cfg = self.cfg.get("order", {})
         self._check_manual_challenge(page)
 
-        # 1. Search by model
+        # 1 & 2. Search using PORTAL_CODE_HINTS and locate matching product card (excluding forbidden keywords e.g. LUCIA)
         search_input = _first_visible(page, order_cfg["search_input"], timeout_ms=5000)
         if not search_input:
             raise PortalError("주문 검색창을 찾을 수 없습니다 (selectors.json의 search_input 확인 필요).")
 
-        search_input.fill("")
-        search_input.fill(order.model)
+        product_card: Optional[Locator] = None
+        matched_hint: Optional[str] = None
+        exclude_upper = tuple(kw.upper() for kw in order.exclude_keywords)
 
-        search_submit = _first_visible(page, order_cfg.get("search_submit", ""), timeout_ms=1500)
-        if search_submit:
-            assert_safe_click(search_submit, dry_run=dry_run, confirm_live=confirm_live)
-            search_submit.click()
-        else:
-            search_input.press("Enter")
+        for candidate in order.search_candidates:
+            search_input = _first_visible(page, order_cfg["search_input"], timeout_ms=3000)
+            if not search_input:
+                break
+            search_input.fill("")
+            search_input.fill(candidate)
 
-        page.wait_for_timeout(400)
-        self._check_manual_challenge(page)
+            search_submit = _first_visible(page, order_cfg.get("search_submit", ""), timeout_ms=1200)
+            if search_submit:
+                assert_safe_click(search_submit, dry_run=dry_run, confirm_live=confirm_live)
+                search_submit.click()
+                try:
+                    page.wait_for_load_state("domcontentloaded", timeout=8000)
+                except PlaywrightTimeoutError:
+                    pass
+            else:
+                search_input.press("Enter")
 
-        # 2. Locate and select product
-        card_selector = order_cfg["product_card_template"].format(model=order.model)
-        product_card = _first_visible(page, card_selector, timeout_ms=4000)
-        if not product_card:
-            raise PortalError(f"포털 검색 결과에서 모델 '{order.model}'을(를) 찾지 못했습니다.")
+            page.wait_for_timeout(350)
+            self._check_manual_challenge(page)
+
+            card_selector = order_cfg["product_card_template"].format(model=candidate)
+            cards = page.locator(card_selector)
+            card_count = min(cards.count(), 20)
+            for idx in range(card_count):
+                cand_card = cards.nth(idx)
+                try:
+                    if not cand_card.is_visible():
+                        continue
+                    card_text_upper = (cand_card.inner_text(timeout=1000) or "").upper()
+                except Exception:
+                    continue
+                if any(ex in card_text_upper for ex in exclude_upper):
+                    continue
+                product_card = cand_card
+                matched_hint = candidate
+                break
+
+            if product_card is not None:
+                break
+
+        if product_card is None:
+            raise PortalError(
+                f"포털 검색 결과에서 '{order.model_display}' (후보: {', '.join(order.search_candidates)})을(를) 찾지 못했습니다."
+            )
 
         select_btn_sel = order_cfg.get("select_product_button")
         if select_btn_sel:
@@ -301,7 +332,11 @@ class BasePortalAdapter:
                 if inner_btn.is_visible(timeout=1500):
                     assert_safe_click(inner_btn, dry_run=dry_run, confirm_live=confirm_live)
                     inner_btn.click()
-                    page.wait_for_timeout(300)
+                    try:
+                        page.wait_for_load_state("domcontentloaded", timeout=8000)
+                    except PlaywrightTimeoutError:
+                        pass
+                    page.wait_for_timeout(250)
             except Exception:
                 pass
 
@@ -376,10 +411,11 @@ class BasePortalAdapter:
             forbidden_found = _any_visible(
                 page, self.common_cfg.get("forbidden_confirm_buttons", [])
             )
+            hint_tag = f" [매칭:{matched_hint}]" if matched_hint else ""
             guard_note = (
-                "장바구니 담기 완료 (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)"
+                f"장바구니 담기 완료{hint_tag} (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)"
                 if forbidden_found
-                else "장바구니 담기 완료 (DRY_RUN: 주문서 직전 단계에서 안전 중단)"
+                else f"장바구니 담기 완료{hint_tag} (DRY_RUN: 주문서 직전 단계에서 안전 중단)"
             )
             return "PENDING_CONFIRM", guard_note
 

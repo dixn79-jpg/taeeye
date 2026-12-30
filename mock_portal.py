@@ -24,13 +24,19 @@ STATE: dict = {
 CATALOG = {
     "alcon": [
         {"model": "Clareon CNA0T0", "type": "Monofocal", "diopters": ["+19.5", "+20.0", "+20.5", "+21.0", "+21.5", "+22.0"]},
-        {"model": "Clareon Toric CNW0T3", "type": "Toric", "diopters": ["+19.5", "+20.0", "+20.5", "+21.0", "+21.5", "+22.0"], "cylinders": ["1.50", "2.25", "3.00"]},
-        {"model": "AcrySof IQ PanOptix TFNT00", "type": "Trifocal", "diopters": ["+18.0", "+19.0", "+20.0", "+21.0", "+22.0"]},
+        {"model": "Clareon Toric CNW0T3", "type": "Toric Mono", "diopters": ["+19.5", "+20.0", "+20.5", "+21.0", "+21.5", "+22.0"], "cylinders": ["1.50", "2.25", "3.00"]},
+        {"model": "AcrySof IQ PanOptix TFNT00", "type": "PanOptix", "diopters": ["+18.0", "+19.5", "+20.0", "+21.0", "+22.0"]},
+        {"model": "AcrySof IQ PanOptix Toric TFNT30", "type": "PanOptix Toric", "diopters": ["+19.5", "+20.0", "+21.0", "+22.0"], "cylinders": ["1.50", "2.25", "3.00"]},
+        {"model": "AcrySof IQ Vivity DFT015", "type": "Vivity", "diopters": ["+19.5", "+20.0", "+21.0", "+22.0"]},
+        {"model": "Clareon PanOptix CNWTT0", "type": "Clareon PanOptix", "diopters": ["+19.5", "+20.0", "+21.0", "+22.0"]},
+        {"model": "Clareon PanOptix Toric CNWTT3", "type": "Clareon PanOptix Toric", "diopters": ["+19.5", "+20.0", "+21.0", "+22.0"], "cylinders": ["1.50", "2.25", "3.00"]},
+        {"model": "Clareon Vivity CNWET0", "type": "Clareon Vivity", "diopters": ["+19.5", "+20.0", "+21.0", "+22.0"]},
+        {"model": "Clareon Vivity Toric CNWET3", "type": "Clareon Vivity Toric", "diopters": ["+19.5", "+20.0", "+20.5", "+21.0", "+22.0"], "cylinders": ["1.50", "2.25", "3.00"]},
     ],
     "zeiss": [
-        {"model": "CT ASPHINA 409MP", "type": "Monofocal", "diopters": ["+19.5", "+20.0", "+20.5", "+21.0", "+21.5", "+22.0"]},
-        {"model": "AT LARA 829MP", "type": "EDOF", "diopters": ["+19.0", "+19.5", "+20.0", "+21.0", "+22.0"]},
-        {"model": "AT TORBI 709MP", "type": "Toric", "diopters": ["+19.5", "+20.0", "+20.5", "+21.0", "+21.5", "+22.0"], "cylinders": ["1.00", "1.50", "2.00", "2.50"]},
+        # LUCIA가 CT209보다 먼저 노출되어도 제외 필터로 건너뛰는지 검증하기 위한 더미 항목
+        {"model": "CT LUCIA 209 Decoy", "type": "Excluded LUCIA", "diopters": ["+20.0", "+21.0", "+22.0"]},
+        {"model": "CT209M (CT ASPHINA 209M)", "type": "Monofocal CT209", "diopters": ["+19.5", "+20.0", "+20.5", "+21.0", "+21.5", "+22.0"]},
     ],
 }
 

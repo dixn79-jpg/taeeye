@@ -1,0 +1,16 @@
+# Environment & secrets
+.env
+.env.local
+
+# Browser session states (cookies/tokens)
+.sessions/
+
+# Runtime artifacts (screenshots kept local)
+screenshots/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/

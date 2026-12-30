@@ -1,0 +1,133 @@
+{
+  "_meta": {
+    "description": "DOM selector configuration for Alcon (MyAlcon / Okta OIE) and ZEISS (Azure AD B2C) IOL ordering portals.",
+    "verified_login_sources": {
+      "alcon": [
+        "https://digital.myalcon.com/directory",
+        "https://digital.myalcon.com/alconKR/ko_KR/KRW/login",
+        "https://id.myalcon.com/oauth2/.../authorize"
+      ],
+      "zeiss": [
+        "https://b2c.zeiss.com/b2c.zeiss.com/oauth2/v2.0/authorize?p=B2C_1A_ZeissIdSignIn&ui_locales=ko"
+      ]
+    },
+    "note": "Login selectors are verified from live pages. Post-login order/cart selectors can be customized after your first authenticated session if your regional storefront layout differs."
+  },
+  "common": {
+    "forbidden_confirm_buttons": [
+      "button:has-text('주문 확정')",
+      "button:has-text('결제하기')",
+      "button:has-text('결제')",
+      "button:has-text('Place Order')",
+      "button:has-text('Submit Order')",
+      "button:has-text('Confirm Order')",
+      "button:has-text('Complete Order')",
+      "input[type='submit'][value*='Place Order' i]",
+      "input[type='submit'][value*='주문 확정']"
+    ],
+    "captcha_selectors": [
+      "iframe[src*='recaptcha' i]",
+      "iframe[src*='hcaptcha' i]",
+      "iframe[src*='turnstile' i]",
+      ".g-recaptcha",
+      ".h-captcha",
+      ".cf-turnstile",
+      "[id*='captcha' i]"
+    ],
+    "otp_mfa_selectors": [
+      "[data-se='authenticator-verify-list']",
+      "[data-se='okta_verify']",
+      "[data-se='phone_number']",
+      "[data-se='okta_email']",
+      "input[name='verificationCode']",
+      "input#verificationCode",
+      "input#emailVerificationCode",
+      "input[autocomplete='one-time-code']",
+      "input[name*='otp' i]",
+      "input[id*='otp' i]",
+      "[data-testid*='mfa' i]",
+      "[data-testid*='otp' i]"
+    ],
+    "security_popup_keywords": [
+      "보안프로그램",
+      "키보드 보안",
+      "TouchEn",
+      "AhnLab",
+      "nProtect",
+      "공동인증서",
+      "금융인증서",
+      "보안 모듈"
+    ]
+  },
+  "alcon": {
+    "display_name": "MyAlcon (Adi Store)",
+    "login_flow": "alcon_okta_oie",
+    "cookie_accept": "button#onetrust-accept-btn-handler",
+    "cookie_banner": "#onetrust-banner-sdk",
+    "directory": {
+      "search_input": "input#directory-search",
+      "country_button_template": "button.country-item__name:has-text('{country}')",
+      "geo_close_button": "img[alt='close'][class*='gt_redirectpopup']"
+    },
+    "landing": {
+      "customer_login_button": "button.loginButton",
+      "sales_rep_login_button": "button.btn-outlined"
+    },
+    "okta": {
+      "container": "#okta-sign-in",
+      "form": "form[data-se='o-form']",
+      "identifier_input": "input[name='identifier']",
+      "password_input": "input[name='credentials.passcode'], input[type='password']",
+      "submit_button": "input[type='submit'][data-type='save'], button[type='submit']",
+      "error_alert": ".o-form-error-container .infobox-error, [role='alert']"
+    },
+    "logged_in_indicator": "[data-testid='iol-search-input'], input[name='q'], a[href*='cart' i], button:has-text('장바구니'), button:has-text('Cart'), .account-menu",
+    "order": {
+      "search_input": "[data-testid='iol-search-input'], input[type='search'], input[name='q'], input[placeholder*='모델' i], input[placeholder*='Search' i]",
+      "search_submit": "[data-testid='iol-search-submit'], button[type='submit']:has-text('검색'), button[type='submit']:has-text('Search')",
+      "product_card_template": "[data-testid='product-card']:has-text('{model}'), .product-card:has-text('{model}'), tr:has-text('{model}')",
+      "select_product_button": "[data-testid='select-product'], button:has-text('선택'), button:has-text('Select'), a:has-text('선택')",
+      "diopter_select": "select[name='diopter'], [data-testid='diopter-select']",
+      "diopter_input": "input[name='diopter'], [data-testid='diopter-input']",
+      "sphere_input": "input[name='sphere'], [data-testid='sphere-input']",
+      "cylinder_select": "select[name='cylinder'], [data-testid='cylinder-select']",
+      "cylinder_input": "input[name='cylinder'], [data-testid='cylinder-input']",
+      "axis_input": "input[name='axis'], [data-testid='axis-input']",
+      "quantity_input": "input[name='quantity'], [data-testid='quantity-input']",
+      "note_input": "input[name='note'], textarea[name='note'], [data-testid='note-input']",
+      "add_to_cart_button": "[data-testid='add-to-cart'], button:has-text('장바구니 담기'), button:has-text('Add to Cart')",
+      "cart_confirmation": "[data-testid='cart-status'], .cart-toast, .cart-summary"
+    }
+  },
+  "zeiss": {
+    "display_name": "ZEISS ID / eShop",
+    "login_flow": "zeiss_azure_b2c",
+    "cookie_accept": "button#onetrust-accept-btn-handler, button:has-text('모두 수락'), button:has-text('Accept All')",
+    "b2c": {
+      "container": "#api[data-name='Unified']",
+      "local_account_form": "#api .localAccount",
+      "username_input": "#signInName",
+      "password_input": "#password",
+      "submit_button": "#next",
+      "page_error": ".error.pageLevel[role='alert']",
+      "item_error": ".error.itemLevel[role='alert']"
+    },
+    "logged_in_indicator": "[data-testid='iol-search-input'], input[name='q'], a[href*='cart' i], button:has-text('장바구니'), button:has-text('Cart'), .account-menu",
+    "order": {
+      "search_input": "[data-testid='iol-search-input'], input[type='search'], input[name='q'], input[placeholder*='모델' i], input[placeholder*='Search' i]",
+      "search_submit": "[data-testid='iol-search-submit'], button[type='submit']:has-text('검색'), button[type='submit']:has-text('Search')",
+      "product_card_template": "[data-testid='product-card']:has-text('{model}'), .product-card:has-text('{model}'), tr:has-text('{model}')",
+      "select_product_button": "[data-testid='select-product'], button:has-text('선택'), button:has-text('Select'), a:has-text('선택')",
+      "diopter_select": "select[name='diopter'], [data-testid='diopter-select']",
+      "diopter_input": "input[name='diopter'], [data-testid='diopter-input']",
+      "sphere_input": "input[name='sphere'], [data-testid='sphere-input']",
+      "cylinder_select": "select[name='cylinder'], [data-testid='cylinder-select']",
+      "cylinder_input": "input[name='cylinder'], [data-testid='cylinder-input']",
+      "axis_input": "input[name='axis'], [data-testid='axis-input']",
+      "quantity_input": "input[name='quantity'], [data-testid='quantity-input']",
+      "note_input": "input[name='note'], textarea[name='note'], [data-testid='note-input']",
+      "add_to_cart_button": "[data-testid='add-to-cart'], button:has-text('장바구니 담기'), button:has-text('Add to Cart')",
+      "cart_confirmation": "[data-testid='cart-status'], .cart-toast, .cart-summary"
+    }
+  }
+}

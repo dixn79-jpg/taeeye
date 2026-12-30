@@ -1,0 +1,415 @@
+"""CSV validation, duplicate detection, and console summary table for IOL orders."""
+
+from __future__ import annotations
+
+import csv
+import unicodedata
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Iterable, Optional
+
+REQUIRED_COLUMNS = [
+    "manufacturer",
+    "model",
+    "diopter",
+    "sphere",
+    "cylinder",
+    "axis",
+    "quantity",
+    "note",
+]
+
+MANUFACTURER_PORTAL_MAP = {
+    "alcon": "alcon",
+    "myalcon": "alcon",
+    "알콘": "alcon",
+    "zeiss": "zeiss",
+    "carl zeiss": "zeiss",
+    "자이스": "zeiss",
+}
+
+
+@dataclass
+class ValidationConfig:
+    diopter_min: float = -10.0
+    diopter_max: float = 40.0
+    diopter_step: float = 0.5
+    cylinder_min: float = 0.0
+    cylinder_max: float = 6.0
+    axis_min: int = 0
+    axis_max: int = 180
+    min_qty: int = 1
+    max_qty: int = 20
+    allow_duplicates: bool = False
+
+
+@dataclass
+class OrderRow:
+    row_number: int
+    manufacturer: str
+    model: str
+    diopter_raw: str
+    sphere_raw: str
+    cylinder_raw: str
+    axis_raw: str
+    quantity_raw: str
+    note: str
+    portal_key: str = "alcon"
+    diopter: Optional[float] = None
+    sphere: Optional[float] = None
+    cylinder: Optional[float] = None
+    axis: Optional[int] = None
+    quantity: Optional[int] = None
+    validation_status: str = "VALID"  # VALID | DUPLICATE | INVALID
+    errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+    @property
+    def is_executable(self) -> bool:
+        return self.validation_status == "VALID"
+
+    @property
+    def diopter_display(self) -> str:
+        if self.diopter is None:
+            return self.diopter_raw or "-"
+        return f"{self.diopter:+.1f}D"
+
+    @property
+    def toric_display(self) -> str:
+        if self.cylinder is None and self.axis is None:
+            return "-"
+        cyl = f"{self.cylinder:+.2f}" if self.cylinder is not None else self.cylinder_raw or "-"
+        ax = f"{self.axis}°" if self.axis is not None else self.axis_raw or "-"
+        return f"{cyl} / {ax}"
+
+    def duplicate_key(self) -> tuple:
+        return (
+            self.portal_key,
+            self.model.strip().lower(),
+            round(self.diopter, 2) if self.diopter is not None else self.diopter_raw.strip(),
+            round(self.sphere, 2) if self.sphere is not None else self.sphere_raw.strip(),
+            round(self.cylinder, 2) if self.cylinder is not None else self.cylinder_raw.strip(),
+            self.axis if self.axis is not None else self.axis_raw.strip(),
+        )
+
+
+def resolve_portal_key(manufacturer: str) -> Optional[str]:
+    key = manufacturer.strip().lower()
+    if key in MANUFACTURER_PORTAL_MAP:
+        return MANUFACTURER_PORTAL_MAP[key]
+    for token, portal in MANUFACTURER_PORTAL_MAP.items():
+        if token in key:
+            return portal
+    return None
+
+
+def _parse_float(value: str) -> Optional[float]:
+    cleaned = value.strip().replace("D", "").replace("d", "")
+    if not cleaned:
+        return None
+    return float(cleaned)
+
+
+def _is_valid_step(value: float, step: float) -> bool:
+    if step <= 0:
+        return True
+    scaled = value / step
+    return abs(scaled - round(scaled)) < 1e-6
+
+
+def _load_today_log_keys(log_path: Optional[Path]) -> set[tuple[str, str, str]]:
+    """Load (model_lower, diopter_normalized, quantity_str) from today's prior runs."""
+    if not log_path or not log_path.exists():
+        return set()
+
+    today_prefix = datetime.now().strftime("%Y-%m-%d")
+    seen: set[tuple[str, str, str]] = set()
+    try:
+        with log_path.open("r", encoding="utf-8-sig", newline="") as f:
+            reader = csv.DictReader(f)
+            for row in reader:
+                executed_at = (row.get("executed_at") or "").strip()
+                status = (row.get("status") or "").strip().upper()
+                if not executed_at.startswith(today_prefix):
+                    continue
+                if status not in {"SUCCESS", "PENDING_CONFIRM"}:
+                    continue
+                model = (row.get("model") or "").strip().lower()
+                diopter = (row.get("diopter") or "").strip().replace("D", "").replace("+", "")
+                try:
+                    diopter_norm = f"{float(diopter):.1f}"
+                except ValueError:
+                    diopter_norm = diopter
+                qty = (row.get("quantity") or "").strip()
+                if model:
+                    seen.add((model, diopter_norm, qty))
+    except OSError:
+        return set()
+    return seen
+
+
+def load_and_validate_orders(
+    csv_path: Path,
+    config: ValidationConfig,
+    log_path: Optional[Path] = None,
+) -> list[OrderRow]:
+    if not csv_path.exists():
+        raise FileNotFoundError(f"주문 CSV 파일을 찾을 수 없습니다: {csv_path}")
+
+    prior_log_keys = _load_today_log_keys(log_path)
+    orders: list[OrderRow] = []
+    seen_in_csv: dict[tuple, int] = {}
+
+    with csv_path.open("r", encoding="utf-8-sig", newline="") as f:
+        reader = csv.DictReader(f)
+        if not reader.fieldnames:
+            raise ValueError("orders.csv 파일에 헤더가 없습니다.")
+
+        normalized_fields = [c.strip() for c in reader.fieldnames]
+        missing_cols = [c for c in REQUIRED_COLUMNS if c not in normalized_fields]
+        if missing_cols:
+            raise ValueError(
+                f"orders.csv 필수 컬럼 누락: {', '.join(missing_cols)} "
+                f"(필수: {', '.join(REQUIRED_COLUMNS)})"
+            )
+
+        for row_idx, raw in enumerate(reader, start=2):
+            # Skip completely blank lines
+            if not any((v or "").strip() for v in raw.values()):
+                continue
+
+            manufacturer = (raw.get("manufacturer") or "").strip()
+            model = (raw.get("model") or "").strip()
+            diopter_raw = (raw.get("diopter") or "").strip()
+            sphere_raw = (raw.get("sphere") or "").strip()
+            cylinder_raw = (raw.get("cylinder") or "").strip()
+            axis_raw = (raw.get("axis") or "").strip()
+            quantity_raw = (raw.get("quantity") or "").strip()
+            note = (raw.get("note") or "").strip()
+
+            portal_key = resolve_portal_key(manufacturer) or "alcon"
+            order = OrderRow(
+                row_number=row_idx,
+                manufacturer=manufacturer,
+                model=model,
+                diopter_raw=diopter_raw,
+                sphere_raw=sphere_raw,
+                cylinder_raw=cylinder_raw,
+                axis_raw=axis_raw,
+                quantity_raw=quantity_raw,
+                note=note,
+                portal_key=portal_key,
+            )
+
+            # 1. Manufacturer & Model
+            if not manufacturer:
+                order.errors.append("제조사(manufacturer) 누락")
+            elif resolve_portal_key(manufacturer) is None:
+                order.errors.append(
+                    f"미지원 제조사 '{manufacturer}' (지원: Alcon, ZEISS)"
+                )
+
+            if not model:
+                order.errors.append("모델명(model) 누락")
+
+            # 2. Diopter validation
+            if not diopter_raw:
+                order.errors.append("도수(diopter) 누락")
+            else:
+                try:
+                    d_val = _parse_float(diopter_raw)
+                    order.diopter = d_val
+                    if d_val is None or not (config.diopter_min <= d_val <= config.diopter_max):
+                        order.errors.append(
+                            f"도수 범위 초과({diopter_raw}, 허용: {config.diopter_min:+.1f}~{config.diopter_max:+.1f}D)"
+                        )
+                    elif not _is_valid_step(d_val, config.diopter_step):
+                        order.errors.append(
+                            f"도수 단위 오류({diopter_raw}, {config.diopter_step}D 단위 필요)"
+                        )
+                except ValueError:
+                    order.errors.append(f"도수 숫자 형식 오류('{diopter_raw}')")
+
+            # 3. Optional Sphere validation
+            if sphere_raw:
+                try:
+                    s_val = _parse_float(sphere_raw)
+                    order.sphere = s_val
+                    if s_val is None or not (config.diopter_min <= s_val <= config.diopter_max):
+                        order.errors.append(
+                            f"Sphere 범위 초과({sphere_raw}, 허용: {config.diopter_min:+.1f}~{config.diopter_max:+.1f}D)"
+                        )
+                    elif not _is_valid_step(s_val, config.diopter_step):
+                        order.errors.append(f"Sphere 단위 오류({sphere_raw})")
+                except ValueError:
+                    order.errors.append(f"Sphere 숫자 형식 오류('{sphere_raw}')")
+
+            # 4. Optional Toric Cylinder & Axis validation
+            if cylinder_raw:
+                try:
+                    c_val = _parse_float(cylinder_raw)
+                    order.cylinder = c_val
+                    if c_val is None or not (config.cylinder_min <= c_val <= config.cylinder_max):
+                        order.errors.append(
+                            f"Cylinder 범위 초과({cylinder_raw}, 허용: {config.cylinder_min:.1f}~{config.cylinder_max:.1f}D)"
+                        )
+                except ValueError:
+                    order.errors.append(f"Cylinder 숫자 형식 오류('{cylinder_raw}')")
+
+            if axis_raw:
+                try:
+                    ax_float = float(axis_raw.replace("°", "").strip())
+                    if not ax_float.is_integer():
+                        order.errors.append(f"Axis는 정수여야 함('{axis_raw}')")
+                    else:
+                        ax_val = int(ax_float)
+                        order.axis = ax_val
+                        if not (config.axis_min <= ax_val <= config.axis_max):
+                            order.errors.append(
+                                f"Axis 범위 초과({axis_raw}, 허용: {config.axis_min}~{config.axis_max}°)"
+                            )
+                except ValueError:
+                    order.errors.append(f"Axis 숫자 형식 오류('{axis_raw}')")
+
+            if order.cylinder is not None and order.cylinder > 0 and order.axis is None:
+                order.errors.append("Toric 난시(cylinder>0) 입력 시 축(axis) 필수")
+            if order.axis is not None and (order.cylinder is None or order.cylinder <= 0):
+                order.errors.append("축(axis) 입력 시 cylinder(>0) 필수")
+
+            # 5. Quantity validation
+            if not quantity_raw:
+                order.errors.append("수량(quantity) 누락")
+            else:
+                try:
+                    q_val = int(quantity_raw)
+                    order.quantity = q_val
+                    if not (config.min_qty <= q_val <= config.max_qty):
+                        order.errors.append(
+                            f"수량 범위 초과({q_val}, 허용: {config.min_qty}~{config.max_qty})"
+                        )
+                except ValueError:
+                    order.errors.append(f"수량 정수 형식 오류('{quantity_raw}')")
+
+            # 6. Status & Duplicate detection
+            if order.errors:
+                order.validation_status = "INVALID"
+            else:
+                dup_key = order.duplicate_key()
+                if dup_key in seen_in_csv:
+                    first_row = seen_in_csv[dup_key]
+                    msg = f"CSV 내 중복 주문 (최초 행: {first_row}행)"
+                    if config.allow_duplicates:
+                        order.warnings.append(f"{msg} - --allow-duplicates로 허용됨")
+                    else:
+                        order.validation_status = "DUPLICATE"
+                        order.errors.append(msg)
+                else:
+                    seen_in_csv[dup_key] = order.row_number
+
+                if order.diopter is not None and order.quantity is not None:
+                    log_key = (
+                        order.model.strip().lower(),
+                        f"{order.diopter:.1f}",
+                        str(order.quantity),
+                    )
+                    if log_key in prior_log_keys:
+                        order.warnings.append("당일 order_log.csv에 동일 모델/도수 이력 존재")
+
+            orders.append(order)
+
+    return orders
+
+
+def _display_width(text: str) -> int:
+    width = 0
+    for ch in text:
+        width += 2 if unicodedata.east_asian_width(ch) in {"W", "F"} else 1
+    return width
+
+
+def _pad(text: str, target_width: int) -> str:
+    cur = _display_width(text)
+    if cur > target_width:
+        out = []
+        w = 0
+        for ch in text:
+            cw = 2 if unicodedata.east_asian_width(ch) in {"W", "F"} else 1
+            if w + cw > target_width - 1:
+                break
+            out.append(ch)
+            w += cw
+        text = "".join(out) + "…"
+        cur = _display_width(text)
+    return text + (" " * max(0, target_width - cur))
+
+
+def format_summary_table(orders: Iterable[OrderRow], dry_run: bool) -> str:
+    rows = list(orders)
+    headers = [
+        ("행", 4),
+        ("제조사", 8),
+        ("모델", 24),
+        ("도수", 8),
+        ("난시/축", 13),
+        ("수량", 4),
+        ("검증상태", 10),
+        ("비고 / 검증메시지", 38),
+    ]
+
+    sep = "+" + "+".join("-" * (w + 2) for _, w in headers) + "+"
+    header_line = "|" + "|".join(f" {_pad(name, w)} " for name, w in headers) + "|"
+
+    lines = [
+        "",
+        "=" * len(sep),
+        f" IOL 주문 사전 검증 요약표  |  실행 모드: {'DRY_RUN (주문 확정 차단)' if dry_run else 'LIVE (실제 주문 모드)'}",
+        "=" * len(sep),
+        sep,
+        header_line,
+        sep,
+    ]
+
+    valid_cnt = dup_cnt = invalid_cnt = total_qty = 0
+    for o in rows:
+        if o.validation_status == "VALID":
+            valid_cnt += 1
+            total_qty += o.quantity or 0
+        elif o.validation_status == "DUPLICATE":
+            dup_cnt += 1
+        else:
+            invalid_cnt += 1
+
+        detail_parts = o.errors + o.warnings
+        if not detail_parts:
+            detail = o.note or "정상"
+        else:
+            detail = "; ".join(detail_parts)
+
+        values = [
+            str(o.row_number),
+            o.manufacturer or "-",
+            o.model or "-",
+            o.diopter_display,
+            o.toric_display,
+            str(o.quantity) if o.quantity is not None else (o.quantity_raw or "-"),
+            o.validation_status,
+            detail,
+        ]
+        line = "|" + "|".join(
+            f" {_pad(val, width)} " for val, (_, width) in zip(values, headers)
+        ) + "|"
+        lines.append(line)
+
+    lines.extend(
+        [
+            sep,
+            (
+                f" 총 {len(rows)}건 | 실행 가능(VALID): {valid_cnt}건 (총 {total_qty}개) | "
+                f"중복 제외(DUPLICATE): {dup_cnt}건 | 오류 제외(INVALID): {invalid_cnt}건"
+            ),
+            "=" * len(sep),
+            "",
+        ]
+    )
+    return "\n".join(lines)

@@ -1,0 +1,9 @@
+﻿executed_at,row_number,manufacturer,model,diopter,quantity,status,screenshot_path,message
+2026-12-30 06:12:14,6,Alcon,Clareon CNA0T0,+21.0D,2,SKIP,-,사전 검증 제외(DUPLICATE): CSV 내 중복 주문 (최초 행: 2행)
+2026-12-30 06:12:14,7,Alcon,Clareon CNA0T0,+45.0D,1,SKIP,-,"사전 검증 제외(INVALID): 도수 범위 초과(45.0, 허용: -10.0~+40.0D); Sphere 범위 초과(45.0, 허용: -10.0~+40.0D)"
+2026-12-30 06:12:29,2,Alcon,Clareon CNA0T0,+21.0D,2,PENDING_CONFIRM,screenshots/20261230_061214/row_002_alcon_before.png | screenshots/20261230_061214/row_002_alcon_after.png,장바구니 담기 완료 (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
+2026-12-30 06:12:31,3,Alcon,Clareon Toric CNW0T3,+20.5D,1,PENDING_CONFIRM,screenshots/20261230_061214/row_003_alcon_before.png | screenshots/20261230_061214/row_003_alcon_after.png,장바구니 담기 완료 (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
+2026-12-30 06:12:40,4,ZEISS,CT ASPHINA 409MP,+22.0D,2,PENDING_CONFIRM,screenshots/20261230_061214/row_004_zeiss_before.png | screenshots/20261230_061214/row_004_zeiss_after.png,장바구니 담기 완료 (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
+2026-12-30 06:12:42,5,ZEISS,AT LARA 829MP,+19.5D,1,PENDING_CONFIRM,screenshots/20261230_061214/row_005_zeiss_before.png | screenshots/20261230_061214/row_005_zeiss_after.png,장바구니 담기 완료 (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
+2026-12-30 06:12:48,8,ZEISS,UNKNOWN-MODEL-999,+21.5D,1,ERROR,screenshots/20261230_061214/row_008_zeiss_before.png | screenshots/20261230_061214/row_008_zeiss_error.png,포털 검색 결과에서 모델 'UNKNOWN-MODEL-999'을(를) 찾지 못했습니다.
+2026-12-30 06:12:50,9,ZEISS,AT TORBI 709MP,+21.0D,1,PENDING_CONFIRM,screenshots/20261230_061214/row_009_zeiss_before.png | screenshots/20261230_061214/row_009_zeiss_after.png,장바구니 담기 완료 (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)

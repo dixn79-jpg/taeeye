@@ -8,6 +8,9 @@
 # Runtime artifacts (screenshots kept local)
 screenshots/
 
+# Packaging
+dist/
+
 # Python
 __pycache__/
 *.py[cod]

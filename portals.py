@@ -129,21 +129,20 @@ def pause_for_manual_intervention(
     if shot_path:
         print(f"현재 화면 스크린샷 저장됨: {shot_path}")
     print("브라우저에서 직접 인증/캡차/보안프로그램 처리를 완료해 주세요.")
+    print("완료를 감지하면 별도 입력 없이 자동으로 다음 단계로 이어서 진행합니다.")
     print("주의: 자동화 스크립트는 인증번호나 캡차를 자동 제출하지 않습니다.")
     print("!" * 72)
 
-    if sys.stdin and sys.stdin.isatty():
-        input("수동 조치를 완료한 뒤 Enter 키를 누르면 자동화를 재개합니다... ")
-        return
-
-    # Non-interactive fallback: poll until the challenge is no longer visible or timeout expires
+    # Poll browser state until the manual challenge clears so the user never gets stuck waiting on CMD input
     deadline = time.monotonic() + max(5, timeout_sec)
-    print(f"비대화형 환경 감지: 최대 {timeout_sec}초 동안 수동 완료를 대기합니다...")
+    print(f"수동 완료 자동 감지 대기 중 (최대 {timeout_sec}초)...")
     while time.monotonic() < deadline:
-        time.sleep(2.0)
+        time.sleep(1.5)
         if not detect_manual_intervention(page, common_cfg):
-            print("수동 조치 완료가 감지되어 자동화를 재개합니다.")
-            return
+            page.wait_for_timeout(500)
+            if not detect_manual_intervention(page, common_cfg):
+                print("수동 조치 완료가 감지되어 자동화를 자동 재개합니다.")
+                return
     raise PortalError(f"수동 조치 대기 시간 초과 ({timeout_sec}초): {reason}")
 
 
@@ -242,17 +241,95 @@ class BasePortalAdapter:
                 timeout_sec=self.manual_wait_timeout_sec,
             )
 
-    def _dismiss_cookie_banner(self, page: Page) -> None:
-        cookie_sel = self.cfg.get("cookie_accept")
-        if not cookie_sel:
+    def _attach_dialog_guard(self, page: Page) -> None:
+        """Attach a safe JS alert/confirm handler once per page so popups never freeze Playwright."""
+        if getattr(page, "_taeeye_dialog_attached", False):
             return
-        btn = _first_visible(page, cookie_sel, timeout_ms=2000)
-        if btn:
-            try:
-                btn.click()
-                page.wait_for_timeout(300)
-            except Exception:
-                pass
+
+        def _handle_dialog(dialog: Any) -> None:
+            msg = (dialog.message or "").strip()
+            msg_lower = msg.lower()
+            is_dangerous = any(kw in msg_lower for kw in FORBIDDEN_CONFIRM_KEYWORDS)
+            if dialog.type == "alert" and not is_dangerous:
+                print(f"[팝업 자동 닫기] 브라우저 알림(alert): {msg}")
+                try:
+                    dialog.accept()
+                except Exception:
+                    pass
+            else:
+                print(f"[팝업 안전 취소] 브라우저 확인창({dialog.type}): {msg}")
+                try:
+                    dialog.dismiss()
+                except Exception:
+                    pass
+
+        page.on("dialog", _handle_dialog)
+        setattr(page, "_taeeye_dialog_attached", True)
+
+    def _dismiss_blocking_popups(self, page: Page, rounds: int = 2) -> int:
+        """Safely dismiss cookie, geo-redirect, and non-security notice modals without touching 2FA/CAPTCHA/payment."""
+        if detect_manual_intervention(page, self.common_cfg):
+            return 0
+
+        selectors: list[str] = []
+        cookie_sel = self.cfg.get("cookie_accept")
+        if cookie_sel:
+            selectors.append(cookie_sel)
+        geo_sel = self.cfg.get("directory", {}).get("geo_close_button")
+        if geo_sel:
+            selectors.append(geo_sel)
+        selectors.extend(self.common_cfg.get("popup_dismiss_selectors", []))
+
+        dismissed = 0
+        for _ in range(rounds):
+            closed_this_round = False
+            if detect_manual_intervention(page, self.common_cfg):
+                break
+            for sel in selectors:
+                try:
+                    loc = page.locator(sel)
+                    cnt = min(loc.count(), 3)
+                    btn = None
+                    for i in range(cnt):
+                        cand = loc.nth(i)
+                        if cand.is_visible():
+                            btn = cand
+                            break
+                except Exception:
+                    continue
+                if not btn:
+                    continue
+                try:
+                    assert_safe_click(btn, dry_run=True, confirm_live=False)
+                    btn.click(timeout=1500)
+                    dismissed += 1
+                    closed_this_round = True
+                    page.wait_for_timeout(200)
+                except SafetyGuardError:
+                    continue
+                except Exception:
+                    continue
+            if not closed_this_round:
+                break
+
+        if dismissed:
+            print(f"[{self.portal_key}] 안내/쿠키/지역 팝업 {dismissed}건 자동 닫기 완료")
+        return dismissed
+
+    def _dismiss_cookie_banner(self, page: Page) -> None:
+        self._attach_dialog_guard(page)
+        self._dismiss_blocking_popups(page, rounds=2)
+
+    def _safe_click(self, page: Page, locator: Locator, dry_run: bool = True, confirm_live: bool = False) -> None:
+        """Click an element, automatically dismissing blocking non-security overlays and retrying once if intercepted."""
+        assert_safe_click(locator, dry_run=dry_run, confirm_live=confirm_live)
+        try:
+            locator.click(timeout=5000)
+        except Exception:
+            self._dismiss_blocking_popups(page, rounds=2)
+            self._check_manual_challenge(page)
+            assert_safe_click(locator, dry_run=dry_run, confirm_live=confirm_live)
+            locator.click(timeout=8000)
 
     def is_logged_in(self, page: Page) -> bool:
         indicator = self.cfg.get("logged_in_indicator")
@@ -272,10 +349,14 @@ class BasePortalAdapter:
     ) -> tuple[str, str]:
         """Search model, select diopter/toric/quantity, add to cart, and respect DRY_RUN guard."""
         order_cfg = self.cfg.get("order", {})
+        self._dismiss_cookie_banner(page)
         self._check_manual_challenge(page)
 
         # 1 & 2. Search using portal_model_code / PORTAL_CODE_HINTS and skip excluded card keywords
         search_input = _first_visible(page, order_cfg["search_input"], timeout_ms=5000)
+        if not search_input:
+            self._dismiss_blocking_popups(page, rounds=2)
+            search_input = _first_visible(page, order_cfg["search_input"], timeout_ms=3000)
         if not search_input:
             raise PortalError("주문 검색창을 찾을 수 없습니다 (selectors.json의 search_input 확인 필요).")
 
@@ -292,8 +373,7 @@ class BasePortalAdapter:
 
             search_submit = _first_visible(page, order_cfg.get("search_submit", ""), timeout_ms=1200)
             if search_submit:
-                assert_safe_click(search_submit, dry_run=dry_run, confirm_live=confirm_live)
-                search_submit.click()
+                self._safe_click(page, search_submit, dry_run=dry_run, confirm_live=confirm_live)
                 try:
                     page.wait_for_load_state("domcontentloaded", timeout=8000)
                 except PlaywrightTimeoutError:
@@ -302,6 +382,7 @@ class BasePortalAdapter:
                 search_input.press("Enter")
 
             page.wait_for_timeout(350)
+            self._dismiss_blocking_popups(page, rounds=1)
             self._check_manual_challenge(page)
 
             card_selector = order_cfg["product_card_template"].format(model=candidate)
@@ -334,13 +415,13 @@ class BasePortalAdapter:
             inner_btn = product_card.locator(select_btn_sel).first
             try:
                 if inner_btn.is_visible(timeout=1500):
-                    assert_safe_click(inner_btn, dry_run=dry_run, confirm_live=confirm_live)
-                    inner_btn.click()
+                    self._safe_click(page, inner_btn, dry_run=dry_run, confirm_live=confirm_live)
                     try:
                         page.wait_for_load_state("domcontentloaded", timeout=8000)
                     except PlaywrightTimeoutError:
                         pass
                     page.wait_for_timeout(250)
+                    self._dismiss_blocking_popups(page, rounds=1)
             except Exception:
                 pass
 
@@ -412,12 +493,12 @@ class BasePortalAdapter:
         if not add_btn:
             raise PortalError("장바구니 담기 버튼을 찾을 수 없습니다.")
 
-        assert_safe_click(add_btn, dry_run=dry_run, confirm_live=confirm_live)
-        add_btn.click()
+        self._safe_click(page, add_btn, dry_run=dry_run, confirm_live=confirm_live)
         try:
             page.wait_for_load_state("domcontentloaded", timeout=10000)
         except PlaywrightTimeoutError:
             pass
+        self._dismiss_blocking_popups(page, rounds=1)
 
         confirm_sel = order_cfg.get("cart_confirmation")
         if confirm_sel:
@@ -526,22 +607,24 @@ class AlconPortalAdapter(BasePortalAdapter):
             country_btn = _first_visible(page, country_sel, timeout_ms=2500)
             if country_btn:
                 print(f"[Alcon] 디렉터리에서 국가 선택: {self.creds.country} ({target_country})")
-                country_btn.click()
+                self._safe_click(page, country_btn)
                 page.wait_for_load_state("domcontentloaded", timeout=20000)
                 page.wait_for_timeout(500)
                 self._dismiss_cookie_banner(page)
 
         # Step B: Regional Landing Page ("고객으로 로그인" / "Log in as Customer")
+        self._dismiss_blocking_popups(page, rounds=2)
         landing_cfg = self.cfg.get("landing", {})
         cust_login_btn = _first_visible(
             page, landing_cfg.get("customer_login_button", ""), timeout_ms=2500
         )
         if cust_login_btn:
             print("[Alcon] 고객 로그인(button.loginButton) 클릭 → MyAlcon ID 이동")
-            cust_login_btn.click()
+            self._safe_click(page, cust_login_btn)
             page.wait_for_load_state("domcontentloaded", timeout=25000)
             page.wait_for_timeout(600)
 
+        self._dismiss_blocking_popups(page, rounds=1)
         self._check_manual_challenge(page)
         if self.is_logged_in(page):
             return
@@ -564,7 +647,7 @@ class AlconPortalAdapter(BasePortalAdapter):
         submit_btn = _first_visible(page, okta_cfg["submit_button"], timeout_ms=3000)
         if not submit_btn:
             raise PortalError("MyAlcon 로그인 제출 버튼을 찾을 수 없습니다.")
-        submit_btn.click()
+        self._safe_click(page, submit_btn)
         page.wait_for_timeout(700)
         self._check_manual_challenge(page)
 
@@ -577,12 +660,13 @@ class AlconPortalAdapter(BasePortalAdapter):
             submit_btn_2 = _first_visible(page, okta_cfg["submit_button"], timeout_ms=3000)
             if not submit_btn_2:
                 raise PortalError("MyAlcon 비밀번호 제출 버튼을 찾을 수 없습니다.")
-            submit_btn_2.click()
+            self._safe_click(page, submit_btn_2)
             page.wait_for_load_state("domcontentloaded", timeout=25000)
             page.wait_for_timeout(700)
 
-        # Post-submit MFA / CAPTCHA check
+        # Post-submit MFA / CAPTCHA check & post-login notice popup dismissal
         self._check_manual_challenge(page)
+        self._dismiss_blocking_popups(page, rounds=2)
 
         err_el = _first_visible(page, okta_cfg.get("error_alert", ""), timeout_ms=1000)
         if err_el:
@@ -636,7 +720,7 @@ class ZeissPortalAdapter(BasePortalAdapter):
             )
             if login_trigger:
                 print("[ZEISS] 포털 로그인 버튼 클릭 → ZEISS ID 이동")
-                login_trigger.click()
+                self._safe_click(page, login_trigger)
                 try:
                     page.wait_for_load_state("domcontentloaded", timeout=25000)
                 except PlaywrightTimeoutError:
@@ -663,12 +747,13 @@ class ZeissPortalAdapter(BasePortalAdapter):
         next_btn = _first_visible(page, b2c_cfg["submit_button"], timeout_ms=3000)
         if not next_btn:
             raise PortalError("ZEISS ID 로그인 버튼(#next)을 찾을 수 없습니다.")
-        next_btn.click()
+        self._safe_click(page, next_btn)
         page.wait_for_load_state("domcontentloaded", timeout=25000)
         page.wait_for_timeout(700)
 
-        # Post-submit MFA / OTP / CAPTCHA check
+        # Post-submit MFA / OTP / CAPTCHA check & post-login notice popup dismissal
         self._check_manual_challenge(page)
+        self._dismiss_blocking_popups(page, rounds=2)
 
         for err_key in ("page_error", "item_error"):
             err_sel = b2c_cfg.get(err_key)

@@ -32,6 +32,10 @@
    - orders.xlsx(없으면 orders.csv)를 읽어 장바구니 담기 및 대조 검증까지만 진행합니다.
    - DRY_RUN=true에서는 최종 '주문 확정/결제' 버튼을 절대 클릭하지 않습니다.
 
+6) 9_삭제_언인스톨.bat 더블클릭 (프로그램 정리/삭제 시)
+   - 가상환경(.venv), 로그인 세션(.sessions), 캐시(__pycache__)를 깔끔하게 삭제합니다.
+   - 선택적으로 Playwright Chromium 브라우저, .env(계정), screenshots/로그까지 정리할 수 있습니다.
+
 [주요 편집 파일]
 - orders.xlsx    : 드롭다운이 포함된 Excel 주문서 (기본 입력 파일, Excel에서 바로 편집)
 - orders.csv     : CSV 형식 주문서 (orders.xlsx가 없거나 --csv 지정 시 사용)

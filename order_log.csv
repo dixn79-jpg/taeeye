@@ -1,6 +1,8 @@
 ﻿executed_at,row_number,eye,manufacturer,lens_key,portal_model_code,diopter,cylinder,axis,quantity,status,screenshot_path,message
-2026-12-30 07:28:04,,,ZEISS,,,,,,,LOGIN_OK,screenshots/20261230_072755/zeiss_login_success.png,ZEISS 로그인 및 2FA 확인 완료
-2026-12-30 07:28:06,2,OS,자이스,ZEISS_209(자이스 209),CT209,+21.5D,,,1,PENDING_CONFIRM,screenshots/20261230_072755/row_002_OS_zeiss_before.png | screenshots/20261230_072755/row_002_OS_zeiss_after.png,장바구니 대조 완료 [매칭:CT209] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
-2026-12-30 07:28:19,,,ALCON,,,,,,,LOGIN_OK,screenshots/20261230_072755/alcon_login_success.png,ALCON 로그인 및 2FA 확인 완료
-2026-12-30 07:28:21,3,OD,알콘,CLAREON_VIVIVITY_TORIC(클라레온 비비티 토릭),CNWET3,+20.0D,-1.50,90,1,PENDING_CONFIRM,screenshots/20261230_072755/row_003_OD_alcon_before.png | screenshots/20261230_072755/row_003_OD_alcon_after.png,장바구니 대조 완료 [매칭:CNWET3] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
-2026-12-30 07:28:23,4,OS,알콘,CLAREON_PANOPTIX(클라레온 팬옵틱스),CNWTT0,+22.0D,,,1,PENDING_CONFIRM,screenshots/20261230_072755/row_004_OS_alcon_before.png | screenshots/20261230_072755/row_004_OS_alcon_after.png,장바구니 대조 완료 [매칭:CNWTT0] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
+2026-12-30 07:59:24,,,ALCON,,,,,,,LOGIN_OK,screenshots/20261230_075709/alcon_login_success.png,ALCON 로그인 및 2FA 확인 완료
+2026-12-30 07:59:30,,,ZEISS,,,,,,,LOGIN_OK,screenshots/20261230_075922/zeiss_login_success.png,ZEISS 로그인 및 2FA 확인 완료
+2026-12-30 07:59:32,2,OS,자이스,ZEISS_209(자이스 209),CT209,+21.5D,,,1,PENDING_CONFIRM,screenshots/20261230_075922/row_002_OS_zeiss_before.png | screenshots/20261230_075922/row_002_OS_zeiss_after.png,장바구니 대조 완료 [매칭:CT209] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
+2026-12-30 07:59:44,,,ALCON,,,,,,,LOGIN_OK,screenshots/20261230_075922/alcon_login_success.png,ALCON 로그인 및 2FA 확인 완료
+2026-12-30 07:59:47,3,OD,알콘,CLAREON_VIVIVITY_TORIC(클라레온 비비티 토릭),CNWET3,+20.0D,-1.50,90,1,PENDING_CONFIRM,screenshots/20261230_075922/row_003_OD_alcon_before.png | screenshots/20261230_075922/row_003_OD_alcon_after.png,장바구니 대조 완료 [매칭:CNWET3] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
+2026-12-30 07:59:50,4,OS,알콘,CLAREON_PANOPTIX(클라레온 팬옵틱스),CNWTT0,+22.0D,,,1,PENDING_CONFIRM,screenshots/20261230_075922/row_004_OS_alcon_before.png | screenshots/20261230_075922/row_004_OS_alcon_after.png,장바구니 대조 완료 [매칭:CNWTT0] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
+2026-12-30 08:00:01,3,OD,알콘,CLAREON_VIVIVITY_TORIC(클라레온 비비티 토릭),CNWET3,+20.0D,-1.50,90,1,PENDING_CONFIRM,screenshots/20261230_075709/row_003_OD_alcon_before.png | screenshots/20261230_075709/row_003_OD_alcon_after.png,장바구니 대조 완료 [매칭:CNWET3] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)

@@ -241,7 +241,22 @@ def _render_store(portal: str, query: str = "", selected_model: str = "", toast:
     )
     toast_html = f'<div class="toast" data-testid="cart-status">{html.escape(toast)}</div>' if toast else ""
 
+    notice_popup = ""
+    if portal == "alcon" and len(cart) == 0 and not query:
+        notice_popup = """
+        <div class="popup-window" role="dialog" aria-modal="true" style="position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:9999;">
+          <div style="background:#fff;padding:24px;border-radius:10px;max-width:420px;box-shadow:0 10px 30px rgba(0,0,0,0.2);">
+            <h3 style="margin-top:0;">안내 공지 팝업 (자동 닫기 테스트)</h3>
+            <p style="font-size:13px;color:#475569;">MyAlcon 스토어 공지 팝업이 화면을 덮어도 자동화가 멈추지 않고 닫기 버튼을 눌러 이어서 진행합니다.</p>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+              <button type="button" onclick="this.closest('.popup-window').remove()">닫기</button>
+            </div>
+          </div>
+        </div>
+        """
+
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{brand} — 주문 화면 (Mock)</title>{COMMON_STYLE}</head><body>
+    {notice_popup}
     <header>
       <strong>{brand}</strong>
       <span class="account-menu">로그인됨 (Mock Session) | 장바구니 {len(cart)}건</span>

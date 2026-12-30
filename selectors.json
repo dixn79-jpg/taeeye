@@ -39,6 +39,8 @@
       "[data-se='okta_verify']",
       "[data-se='phone_number']",
       "[data-se='okta_email']",
+      "[data-se='email-authenticator']",
+      "input[name='credentials.passcode'][type='text']",
       "input[name='verificationCode']",
       "input#verificationCode",
       "input#emailVerificationCode",
@@ -47,6 +49,19 @@
       "input[id*='otp' i]",
       "[data-testid*='mfa' i]",
       "[data-testid*='otp' i]"
+    ],
+    "otp_mfa_keywords": [
+      "이메일을 보냈습니다",
+      "확인 코드를 입력",
+      "확인 링크를 클릭",
+      "대신 확인 코드를 입력",
+      "인증번호를 입력",
+      "인증 코드를 입력",
+      "2단계 인증",
+      "Enter a verification code",
+      "Verify with your email",
+      "We sent an email to",
+      "Check your email"
     ],
     "security_popup_keywords": [
       "보안프로그램",

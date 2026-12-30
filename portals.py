@@ -90,14 +90,18 @@ def detect_manual_intervention(page: Page, common_cfg: dict[str, Any]) -> Option
     if otp_sel:
         return f"2단계 인증(OTP/SMS/MFA) 감지 ({otp_sel})"
 
-    # Check visible body text for Korean security program popups / install prompts
-    keywords = common_cfg.get("security_popup_keywords", [])
-    if keywords:
+    # Check visible body text for Email 2FA / OTP prompts and Korean security popups
+    otp_keywords = common_cfg.get("otp_mfa_keywords", [])
+    sec_keywords = common_cfg.get("security_popup_keywords", [])
+    if otp_keywords or sec_keywords:
         try:
             body_text = page.locator("body").inner_text(timeout=1500)
         except Exception:
             body_text = ""
-        for kw in keywords:
+        for kw in otp_keywords:
+            if kw and kw in body_text:
+                return f"2단계 인증(이메일/OTP/SMS) 감지 (문구: '{kw}')"
+        for kw in sec_keywords:
             if kw and kw in body_text:
                 return f"보안프로그램/인증서 팝업 감지 (키워드: '{kw}')"
 
@@ -570,8 +574,37 @@ class ZeissPortalAdapter(BasePortalAdapter):
             print("[ZEISS] 기존 로그인 세션이 유지되어 있습니다.")
             return
 
+        try:
+            body_text = page.locator("body").inner_text(timeout=1500)
+        except Exception:
+            body_text = ""
+        if "ZEISS Online Shop Maintenance" in body_text or "Online Shop Maintenance" in body_text:
+            raise PortalError(
+                "ZEISS 온라인 샵이 현재 정기 점검 중입니다 (사이트 안내: ZEISS Online Shop Maintenance)."
+            )
+
         b2c_cfg = self.cfg.get("b2c", {})
-        user_input = _first_visible(page, b2c_cfg["username_input"], timeout_ms=8000)
+        user_input = _first_visible(page, b2c_cfg["username_input"], timeout_ms=4000)
+        if not user_input:
+            login_trigger = _first_visible(
+                page,
+                "a:has-text('로그인'), button:has-text('로그인'), a:has-text('Sign in'), "
+                "button:has-text('Sign in'), a:has-text('Log in'), button:has-text('Log in'), "
+                "a[href*='login' i], a[href*='b2c.zeiss.com' i]",
+                timeout_ms=3000,
+            )
+            if login_trigger:
+                print("[ZEISS] 포털 로그인 버튼 클릭 → ZEISS ID 이동")
+                login_trigger.click()
+                try:
+                    page.wait_for_load_state("domcontentloaded", timeout=25000)
+                except PlaywrightTimeoutError:
+                    pass
+                page.wait_for_timeout(700)
+                self._dismiss_cookie_banner(page)
+                self._check_manual_challenge(page)
+            user_input = _first_visible(page, b2c_cfg["username_input"], timeout_ms=8000)
+
         pw_input = _first_visible(page, b2c_cfg["password_input"], timeout_ms=8000)
         if not user_input or not pw_input:
             raise PortalError(

@@ -34,7 +34,7 @@ MyAlcon(Adi Store / Okta Identity Engine)과 ZEISS ID(Azure AD B2C) 주문 포�
   - 로그인 버튼: `#next` (`"로그인"`)
   - 오류 메시지: `.error.pageLevel[role="alert"]`, `.error.itemLevel[role="alert"]`
   - 참고: 페이지 내 숨겨진 OTP 요소가 존재하므로 `portals.py`는 **화면에 실제 표시된(`is_visible()`)** 요소만 수동 대기로 감지합니다.
-  - 참고: OAuth `authorize` URL의 `state`/`nonce`는 만료되므로 `.env`의 `ZEISS_PORTAL_URL`에는 실제 ZEISS 주문 포털 진입 URL(예: `https://eshop.zeiss.com/`)을 설정하는 것을 권장합니다.
+  - 참고: ZEISS 한국 MED 온라인 샵 진입 URL은 `https://med-shop.zeiss.co.kr/`이며, 로그인 시 `b2c.zeiss.com`으로 자동 리다이렉트됩니다.
 
 ## 설치 및 실행
 
@@ -50,7 +50,13 @@ cp .env.example .env
 python3 app.py --validate-only
 ```
 
-### 2) 실제 포털 Dry-Run 실행 (기본값 `DRY_RUN=true`)
+### 2) 자동 로그인 및 세션 저장만 먼저 확인 (2단계 인증 포함)
+```bash
+python3 app.py --login-only
+```
+- `.env`의 `PORTAL_ID` / `PORTAL_PW`로 자동 입력·로그인을 진행하며, MyAlcon 이메일 2단계 인증(OTP/확인 링크) 등이 뜨면 자동 제출하지 않고 일시 정지합니다. 인증 완료 후 `.sessions/*.json`에 세션을 저장합니다.
+
+### 3) 실제 포털 Dry-Run 실행 (기본값 `DRY_RUN=true`)
 ```bash
 python3 app.py
 ```

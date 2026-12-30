@@ -200,6 +200,11 @@ def parse_args() -> argparse.Namespace:
         help="CSV 유효성 검증 및 요약표 출력만 수행 (브라우저 미실행)",
     )
     parser.add_argument(
+        "--login-only",
+        action="store_true",
+        help="주문/장바구니 처리 없이 .env 계정으로 포털 자동 로그인 및 세션 저장만 확인",
+    )
+    parser.add_argument(
         "--allow-duplicates",
         action="store_true",
         help="CSV 내 중복 주문을 제외하지 않고 허용",
@@ -283,14 +288,15 @@ def run() -> int:
 
     for order in orders:
         if not order.is_executable:
-            reason = "; ".join(order.errors) or order.validation_status
-            append_order_log(
-                log_path=log_path,
-                order=order,
-                status="SKIP",
-                screenshot_paths=[],
-                message=f"사전 검증 제외({order.validation_status}): {reason}",
-            )
+            if not args.login_only:
+                reason = "; ".join(order.errors) or order.validation_status
+                append_order_log(
+                    log_path=log_path,
+                    order=order,
+                    status="SKIP",
+                    screenshot_paths=[],
+                    message=f"사전 검증 제외({order.validation_status}): {reason}",
+                )
             counts["SKIP"] += 1
         else:
             executable_by_portal[order.portal_key].append(order)
@@ -349,6 +355,20 @@ def run() -> int:
                     adapter.ensure_logged_in(page)
                     if save_session:
                         context.storage_state(path=str(state_file))
+                    if args.login_only:
+                        login_ok_shot = run_shot_dir / f"{portal_key}_login_ok.png"
+                        try:
+                            page.screenshot(path=str(login_ok_shot), full_page=True)
+                        except Exception:
+                            login_ok_shot = None
+                        print(
+                            f"[{portal_key}] --login-only 성공 | URL: {page.url} | "
+                            f"세션 저장: {state_file if save_session else '미사용'}"
+                        )
+                        if login_ok_shot:
+                            print(f"[{portal_key}] 로그인 완료 스크린샷: {login_ok_shot}")
+                        context.close()
+                        continue
                 except Exception as login_exc:
                     login_err_shot = run_shot_dir / f"{portal_key}_login_error.png"
                     try:
@@ -356,15 +376,16 @@ def run() -> int:
                     except Exception:
                         login_err_shot = None
                     print(f"[오류] {portal_key} 로그인 실패: {login_exc}", file=sys.stderr)
-                    for order in portal_orders:
-                        append_order_log(
-                            log_path=log_path,
-                            order=order,
-                            status="ERROR",
-                            screenshot_paths=[login_err_shot] if login_err_shot else [],
-                            message=f"포털 로그인 실패: {login_exc}",
-                        )
-                        counts["ERROR"] += 1
+                    if not args.login_only:
+                        for order in portal_orders:
+                            append_order_log(
+                                log_path=log_path,
+                                order=order,
+                                status="ERROR",
+                                screenshot_paths=[login_err_shot] if login_err_shot else [],
+                                message=f"포털 로그인 실패: {login_exc}",
+                            )
+                            counts["ERROR"] += 1
                     context.close()
                     continue
 

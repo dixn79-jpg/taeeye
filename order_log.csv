@@ -1,16 +1,6 @@
 ﻿executed_at,row_number,eye,manufacturer,lens_key,portal_model_code,diopter,cylinder,axis,quantity,status,screenshot_path,message
-2026-12-30 06:51:00,8,OD,ZEISS,ZEISS_209(자이스 209),CT209,+22.0D,,,2,SKIP,-,사전 검증 제외(DUPLICATE): CSV 내 중복 주문 (최초 행: 2행)
-2026-12-30 06:51:00,9,OU,Alcon,CLAREON_MONOFOCAL(클라레온 단초점),CNA0T0,+21.0D,,,1,SKIP,-,사전 검증 제외(INVALID): 좌/우안(eye)은 OD 또는 OS만 허용 (입력: 'OU')
-2026-12-30 06:51:00,10,OD,ZEISS,ZEISS_409,CT409,+21.0D,,,1,SKIP,-,사전 검증 제외(INVALID): 허용 목록 외 렌즈 'ZEISS_409' (허용: ZEISS_209(자이스 209))
-2026-12-30 06:51:00,11,OS,Alcon,CLAREON_PANOPTIX_TORIC(클라레온 팬옵틱스 토릭),CNWTT3,+21.5D,,,1,SKIP,-,사전 검증 제외(INVALID): 토릭 렌즈(클라레온 팬옵틱스 토릭)는 cylinder(>0)와 axis 필수
-2026-12-30 06:51:00,12,OD,Alcon,CLAREON_MONOFOCAL(클라레온 단초점),CNA0T0,+45.0D,,,1,SKIP,-,"사전 검증 제외(INVALID): 도수 범위 초과(45.0, 허용: -10.0~+40.0D)"
-2026-12-30 06:51:08,,,ZEISS,,,,,,,LOGIN_OK,screenshots/20261230_065100/zeiss_login_success.png,ZEISS 로그인 및 2FA 확인 완료
-2026-12-30 06:51:09,2,OD,ZEISS,ZEISS_209(자이스 209),CT209,+22.0D,,,2,PENDING_CONFIRM,screenshots/20261230_065100/row_002_OD_zeiss_before.png | screenshots/20261230_065100/row_002_OD_zeiss_after.png,장바구니 대조 완료 [매칭:CT209] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
-2026-12-30 06:51:12,3,OS,ZEISS,ZEISS_209(자이스 209),CT209,+22.0D,,,1,PENDING_CONFIRM,screenshots/20261230_065100/row_003_OS_zeiss_before.png | screenshots/20261230_065100/row_003_OS_zeiss_after.png,장바구니 대조 완료 [매칭:CT209] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
-2026-12-30 06:51:24,,,ALCON,,,,,,,LOGIN_OK,screenshots/20261230_065100/alcon_login_success.png,ALCON 로그인 및 2FA 확인 완료
-2026-12-30 06:51:26,4,OD,Alcon,CLAREON_MONOFOCAL(클라레온 단초점),CNA0T0,+21.0D,,,2,PENDING_CONFIRM,screenshots/20261230_065100/row_004_OD_alcon_before.png | screenshots/20261230_065100/row_004_OD_alcon_after.png,장바구니 대조 완료 [매칭:CNA0T0] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
-2026-12-30 06:51:28,5,OS,Alcon,CLAREON_TORIC_MONO(클라레온 토릭모노),CNW0T3,+20.5D,1.50,90,1,PENDING_CONFIRM,screenshots/20261230_065100/row_005_OS_alcon_before.png | screenshots/20261230_065100/row_005_OS_alcon_after.png,장바구니 대조 완료 [매칭:CNW0T3] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
-2026-12-30 06:51:31,6,OD,Alcon,CLAREON_VIVIVITY_TORIC(클라레온 비비티 토릭),CNWET3,+20.0D,1.50,180,1,PENDING_CONFIRM,screenshots/20261230_065100/row_006_OD_alcon_before.png | screenshots/20261230_065100/row_006_OD_alcon_after.png,장바구니 대조 완료 [매칭:CNWET3] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
-2026-12-30 06:51:33,7,OS,Alcon,PANOPTIX(팬옵틱스),TFNT00,+19.5D,,,1,PENDING_CONFIRM,screenshots/20261230_065100/row_007_OS_alcon_before.png | screenshots/20261230_065100/row_007_OS_alcon_after.png,장바구니 대조 완료 [매칭:TFNT00] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
-2026-12-30 06:51:40,13,OD,Alcon,VIVIVITY_TORIC(비비티 토릭),DFT315,+21.0D,2.25,90,1,ERROR,screenshots/20261230_065100/row_013_OD_alcon_before.png | screenshots/20261230_065100/row_013_OD_alcon_error.png,"포털 검색 결과에서 'VIVIVITY_TORIC(비비티 토릭)' (후보: DFT315, DFT415, DFT515, DFT615, DAT315, DAT415, DAT515, DAT615, Vivity Toric)을(를) 찾지 못했습니다."
-2026-12-30 06:51:42,14,OS,Alcon,CLAREON_VIVIVITY(클라레온 비비티),CNWET0,+21.0D,,,1,PENDING_CONFIRM,screenshots/20261230_065100/row_014_OS_alcon_before.png | screenshots/20261230_065100/row_014_OS_alcon_after.png,장바구니 대조 완료 [매칭:CNWET0] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
+2026-12-30 07:28:04,,,ZEISS,,,,,,,LOGIN_OK,screenshots/20261230_072755/zeiss_login_success.png,ZEISS 로그인 및 2FA 확인 완료
+2026-12-30 07:28:06,2,OS,자이스,ZEISS_209(자이스 209),CT209,+21.5D,,,1,PENDING_CONFIRM,screenshots/20261230_072755/row_002_OS_zeiss_before.png | screenshots/20261230_072755/row_002_OS_zeiss_after.png,장바구니 대조 완료 [매칭:CT209] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
+2026-12-30 07:28:19,,,ALCON,,,,,,,LOGIN_OK,screenshots/20261230_072755/alcon_login_success.png,ALCON 로그인 및 2FA 확인 완료
+2026-12-30 07:28:21,3,OD,알콘,CLAREON_VIVIVITY_TORIC(클라레온 비비티 토릭),CNWET3,+20.0D,-1.50,90,1,PENDING_CONFIRM,screenshots/20261230_072755/row_003_OD_alcon_before.png | screenshots/20261230_072755/row_003_OD_alcon_after.png,장바구니 대조 완료 [매칭:CNWET3] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)
+2026-12-30 07:28:23,4,OS,알콘,CLAREON_PANOPTIX(클라레온 팬옵틱스),CNWTT0,+22.0D,,,1,PENDING_CONFIRM,screenshots/20261230_072755/row_004_OS_alcon_before.png | screenshots/20261230_072755/row_004_OS_alcon_after.png,장바구니 대조 완료 [매칭:CNWTT0] (DRY_RUN: 최종 주문 확정/결제 버튼 미클릭)

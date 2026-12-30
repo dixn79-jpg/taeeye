@@ -29,11 +29,13 @@
    - 2단계 인증 화면이 뜨면 일시 정지하므로, 인증 완료 후 검은 창에서 Enter를 누르세요.
 
 5) 4_실제포털_DRYRUN실행.bat 더블클릭
-   - orders.csv를 읽어 장바구니 담기 및 대조 검증까지만 진행합니다.
+   - orders.xlsx(없으면 orders.csv)를 읽어 장바구니 담기 및 대조 검증까지만 진행합니다.
    - DRY_RUN=true에서는 최종 '주문 확정/결제' 버튼을 절대 클릭하지 않습니다.
 
 [주요 편집 파일]
-- orders.csv     : 주문할 IOL 목록 (Excel/메모장 편집, UTF-8 저장)
+- orders.xlsx    : 드롭다운이 포함된 Excel 주문서 (기본 입력 파일, Excel에서 바로 편집)
+- orders.csv     : CSV 형식 주문서 (orders.xlsx가 없거나 --csv 지정 시 사용)
+- create_orders_excel.py : orders.xlsx 기본 템플릿 재생성 스크립트
 - lenses.py      : 허용 렌즈 화이트리스트 및 포털 모델 코드(ZEISS_209 -> CT209 등)
 - selectors.json : 로그인 이후 포털 화면 셀렉터 조정 필요 시 수정
 - order_log.csv  : 실행 결과 및 스크린샷 경로 로그

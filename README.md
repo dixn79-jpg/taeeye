@@ -4,7 +4,9 @@ MyAlcon(Adi Store / Okta Identity Engine)과 ZEISS ID(Azure AD B2C) 주문 포�
 
 ## 프로젝트 구조
 
-- `orders.csv` — 주문 목록 (`eye, manufacturer, lens_key, portal_model_code, diopter, cylinder, axis, quantity, patient_or_chart_note` — 기존 `model`/`note` 컬럼도 호환)
+- `orders.xlsx` — Excel 드롭다운 주문서 템플릿 (`좌우안, 회사, 렌즈명(한글), 모델명(한글+숫자), 렌즈코드, 디옵터, 난시디옵터, 축, 주문수량, 비고`, 기본 입력 파일)
+- `create_orders_excel.py` — `orders.xlsx` 템플릿 생성기
+- `orders.csv` — CSV 형식 주문 목록 (`eye, manufacturer, lens_key, portal_model_code, diopter, cylinder, axis, quantity, patient_or_chart_note` — `orders.xlsx`가 없을 때 또는 `--csv` 지정 시 사용)
 - `lenses.py` — 허용 렌즈 화이트리스트(`ALLOWED_LENSES`), 기본 포털 코드(`DEFAULT_PORTAL_MODEL_CODES`, `ZEISS_209` → `CT209`), 검색 후보(`PORTAL_CODE_HINTS`) 및 토릭 여부 정의
 - `.env.example` — 환경변수 템플릿 (`PORTAL_URL`, `PORTAL_ID`, `PORTAL_PW`, `HEADLESS=false`, `DRY_RUN=true`, `MAX_RETRIES=1`, `TWO_FA_TIMEOUT_SEC=180`)
 - `app.py` — CSV 유효성 검증, 요약표 출력, Playwright 브라우저 실행, 타임아웃 재시도, 스크린샷 저장 및 `LOGIN_OK`/`PENDING_CONFIRM`/`SKIP`/`ERROR` 로그 기록

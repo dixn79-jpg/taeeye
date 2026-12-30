@@ -376,14 +376,16 @@ class BasePortalAdapter:
                 sphere_el.fill(f"{order.sphere:.1f}")
 
         if order.cylinder is not None:
+            abs_cyl = abs(order.cylinder)
             _select_or_fill_value(
                 page=page,
                 select_selector=order_cfg.get("cylinder_select", ""),
                 input_selector=order_cfg.get("cylinder_input", ""),
                 candidates=[
-                    f"{order.cylinder:.2f}",
+                    f"{abs_cyl:.2f}",
+                    f"+{abs_cyl:.2f}",
                     f"{order.cylinder:+.2f}",
-                    f"{order.cylinder:.1f}",
+                    f"{abs_cyl:.1f}",
                 ],
                 field_name="난시(cylinder)",
                 required=False,

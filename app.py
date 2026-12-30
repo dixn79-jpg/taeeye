@@ -160,7 +160,13 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="인공수정체(IOL) 주문 포털 자동화 (MyAlcon / ZEISS, Playwright)"
     )
-    parser.add_argument("--csv", default="orders.csv", help="주문 CSV 경로 (기본: orders.csv)")
+    parser.add_argument(
+        "--csv",
+        "--input",
+        dest="input_file",
+        default=None,
+        help="주문 파일 경로 (.xlsx 또는 .csv, 기본: orders.xlsx 우선 / 없으면 orders.csv)",
+    )
     parser.add_argument("--env", default=".env", help=".env 파일 경로 (기본: .env)")
     parser.add_argument(
         "--selectors", default=None, help="셀렉터 JSON 경로 (기본: selectors.json)"
@@ -234,7 +240,12 @@ def run() -> int:
     args = parse_args()
     load_env_file(Path(args.env))
 
-    csv_path = Path(args.csv)
+    if args.input_file:
+        csv_path = Path(args.input_file)
+    elif Path("orders.xlsx").exists():
+        csv_path = Path("orders.xlsx")
+    else:
+        csv_path = Path("orders.csv")
     selectors_path = Path(args.selectors or os.getenv("SELECTORS_FILE", "selectors.json"))
     log_path = Path(args.log or os.getenv("ORDER_LOG_FILE", "order_log.csv"))
     screenshot_root = Path(os.getenv("SCREENSHOT_DIR", "screenshots"))
